@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SEO Toolkit - Free Online SEO & Marketing Tools",
-  description: "A comprehensive collection of free SEO and marketing tools to help optimize your website.",
+  title: "Fastic Tools - Free Online SEO & Marketing Tools",
+  description: "A comprehensive collection of free SEO and marketing tools to help optimize your website and improve search rankings.",
 };
 
 export default function RootLayout({

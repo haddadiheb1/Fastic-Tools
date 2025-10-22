@@ -24,12 +24,12 @@ export default function About() {
             <div className="bg-gradient-to-br from-blue-500 to-purple-600 p-3 rounded-2xl">
               <Settings className="w-8 h-8 text-white" />
             </div>
-            <h1 className="text-4xl font-bold text-gray-900">About SEO Toolkit</h1>
+            <h1 className="text-4xl font-bold text-gray-900">About Fastic Tools</h1>
           </div>
 
           <div className="prose prose-gray max-w-none space-y-4 text-gray-600 leading-relaxed">
             <p className="text-lg">
-              SEO Toolkit is a comprehensive collection of free online tools designed to help
+              Fastic Tools is a comprehensive collection of free online tools designed to help
               website owners, marketers, and SEO professionals optimize their web presence.
             </p>
 

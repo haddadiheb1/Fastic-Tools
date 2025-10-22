@@ -68,7 +68,7 @@ export default function Home() {
               <Settings className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">SEO Toolkit</h1>
+              <h1 className="text-2xl font-bold text-gray-900">Fastic Tools</h1>
               <p className="text-sm text-gray-600">Free Online SEO & Marketing Tools</p>
             </div>
           </div>
@@ -126,7 +126,7 @@ export default function Home() {
         <div className="container mx-auto px-4 py-8">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4">
             <p className="text-gray-600 text-sm">
-              © 2025 SEO Toolkit. All rights reserved.
+              © 2025 Fastic Tools. All rights reserved.
             </p>
             <div className="flex gap-6">
               <Link
@@ -140,6 +140,18 @@ export default function Home() {
                 className="text-sm text-gray-600 hover:text-blue-600 transition-colors"
               >
                 Contact
+              </Link>
+              <Link
+                href="/privacy-policy"
+                className="text-sm text-gray-600 hover:text-blue-600 transition-colors"
+              >
+                Privacy Policy
+              </Link>
+              <Link
+                href="/terms-of-service"
+                className="text-sm text-gray-600 hover:text-blue-600 transition-colors"
+              >
+                Terms of Service
               </Link>
             </div>
           </div>

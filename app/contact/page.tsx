@@ -40,10 +40,10 @@ export default function Contact() {
                     For general inquiries and support
                   </p>
                   <a
-                    href="mailto:support@seotoolkit.com"
+                    href="mailto:support@fastictools.com"
                     className="text-blue-600 hover:text-blue-700 font-medium"
                   >
-                    support@seotoolkit.com
+                    support@fastictools.com
                   </a>
                 </div>
               </div>
@@ -59,10 +59,10 @@ export default function Contact() {
                     Help us improve by sharing your ideas
                   </p>
                   <a
-                    href="mailto:feedback@seotoolkit.com"
+                    href="mailto:feedback@fastictools.com"
                     className="text-purple-600 hover:text-purple-700 font-medium"
                   >
-                    feedback@seotoolkit.com
+                    feedback@fastictools.com
                   </a>
                 </div>
               </div>
@@ -81,7 +81,7 @@ export default function Contact() {
                     href="/"
                     className="text-green-600 hover:text-green-700 font-medium"
                   >
-                    www.seotoolkit.com
+                    www.fastictools.com
                   </Link>
                 </div>
               </div>
@@ -93,6 +93,15 @@ export default function Contact() {
                 We typically respond to all inquiries within 24-48 hours during business days.
                 Thank you for your patience!
               </p>
+            </div>
+
+            <div className="bg-blue-50 rounded-xl p-6 mt-8 border border-blue-100">
+              <h3 className="font-semibold text-gray-900 mb-3">Business Information</h3>
+              <div className="text-sm text-gray-600 space-y-2">
+                <p><strong>Service Name:</strong> Fastic Tools</p>
+                <p><strong>Description:</strong> Free Online SEO & Marketing Tools</p>
+                <p><strong>Email:</strong> support@fastictools.com</p>
+              </div>
             </div>
           </div>
         </div>
