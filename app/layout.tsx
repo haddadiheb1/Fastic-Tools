@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import AdSenseScript from "./components/AdSenseScript";
 import ResponsiveNavbar from "./components/ResponsiveNavbar";
+import Footer from "./components/Footer";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -67,9 +68,10 @@ export default function RootLayout({
       >
         <AdSenseScript />
         <ResponsiveNavbar />
-        <div className="pt-16">
+        <div className="pt-16 flex-1">
           {children}
         </div>
+        <Footer />
       </body>
     </html>
   );

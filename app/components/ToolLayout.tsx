@@ -88,43 +88,6 @@ export default function ToolLayout({
           </motion.div>
         </div>
       </main>
-
-      {/* Footer */}
-      <footer className="border-t border-gray-200 bg-white/80 backdrop-blur-sm">
-        <div className="container mx-auto px-4 py-6">
-          <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-            <p className="text-gray-600 text-sm">
-              © 2025 Fastic Tools. All rights reserved.
-            </p>
-            <div className="flex flex-wrap justify-center md:justify-end gap-4 md:gap-6">
-              <Link
-                href="/about"
-                className="text-sm text-gray-600 hover:text-blue-600 transition-colors"
-              >
-                About
-              </Link>
-              <Link
-                href="/contact"
-                className="text-sm text-gray-600 hover:text-blue-600 transition-colors"
-              >
-                Contact
-              </Link>
-              <Link
-                href="/privacy-policy"
-                className="text-sm text-gray-600 hover:text-blue-600 transition-colors"
-              >
-                Privacy Policy
-              </Link>
-              <Link
-                href="/terms-of-service"
-                className="text-sm text-gray-600 hover:text-blue-600 transition-colors"
-              >
-                Terms of Service
-              </Link>
-            </div>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

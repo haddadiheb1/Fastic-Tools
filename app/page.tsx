@@ -61,21 +61,6 @@ const tools = [
 export default function Home() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
-      {/* Header */}
-      <header className="border-b border-gray-200 bg-white/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-6">
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-blue-500 to-purple-600 p-2 rounded-2xl">
-              <Settings className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">Fastic Tools</h1>
-              <p className="text-sm text-gray-600">Free Online SEO & Marketing Tools</p>
-            </div>
-          </div>
-        </div>
-      </header>
-
       {/* Main Content */}
       <main className="container mx-auto px-4 py-8 md:py-12">
         {/* Hero Section */}
@@ -128,43 +113,6 @@ export default function Home() {
         {/* Ad Banner - Bottom */}
         <AdBanner slotId="home-bottom" format="rectangle" className="mb-8" />
       </main>
-
-      {/* Footer */}
-      <footer className="border-t border-gray-200 bg-white/80 backdrop-blur-sm mt-auto">
-        <div className="container mx-auto px-4 py-6 md:py-8">
-          <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-            <p className="text-gray-600 text-sm">
-              © 2025 Fastic Tools. All rights reserved.
-            </p>
-            <div className="flex flex-wrap justify-center md:justify-end gap-4 md:gap-6">
-              <Link
-                href="/about"
-                className="text-sm text-gray-600 hover:text-blue-600 transition-colors"
-              >
-                About
-              </Link>
-              <Link
-                href="/contact"
-                className="text-sm text-gray-600 hover:text-blue-600 transition-colors"
-              >
-                Contact
-              </Link>
-              <Link
-                href="/privacy-policy"
-                className="text-sm text-gray-600 hover:text-blue-600 transition-colors"
-              >
-                Privacy Policy
-              </Link>
-              <Link
-                href="/terms-of-service"
-                className="text-sm text-gray-600 hover:text-blue-600 transition-colors"
-              >
-                Terms of Service
-              </Link>
-            </div>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }
