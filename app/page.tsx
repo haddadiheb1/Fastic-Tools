@@ -12,6 +12,8 @@ import {
   Settings,
   Code,
   Link2,
+  Search,
+  Eye,
 } from "lucide-react";
 import AdBanner from "./components/AdBanner";
 
@@ -29,6 +31,20 @@ const tools = [
     description: "Scan your website for broken links that hurt SEO and user experience",
     icon: Link2,
     gradient: "from-blue-600 to-indigo-600",
+  },
+  {
+    id: "keyword-research-tool",
+    name: "Keyword Research Tool",
+    description: "Discover related keywords and search volume estimates for your SEO strategy",
+    icon: Search,
+    gradient: "from-green-500 to-emerald-500",
+  },
+  {
+    id: "serp-preview-tool",
+    name: "SERP Preview Tool",
+    description: "See how your page will appear in Google search results",
+    icon: Eye,
+    gradient: "from-orange-500 to-amber-500",
   },
   {
     id: "meta-tag-generator",
