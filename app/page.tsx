@@ -10,10 +10,26 @@ import {
   Ruler,
   FileCode,
   Settings,
+  Code,
+  Link2,
 } from "lucide-react";
 import AdBanner from "./components/AdBanner";
 
 const tools = [
+  {
+    id: "schema-markup-generator",
+    name: "Schema Markup Generator",
+    description: "Create structured data markup for better search engine visibility",
+    icon: Code,
+    gradient: "from-purple-500 to-indigo-500",
+  },
+  {
+    id: "broken-link-checker",
+    name: "Broken Link Checker",
+    description: "Scan your website for broken links that hurt SEO and user experience",
+    icon: Link2,
+    gradient: "from-blue-600 to-indigo-600",
+  },
   {
     id: "meta-tag-generator",
     name: "Meta Tag Generator",
