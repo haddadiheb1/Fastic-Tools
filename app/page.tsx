@@ -14,6 +14,10 @@ import {
   Link2,
   Search,
   Eye,
+  BookOpen,
+  Calendar,
+  MessageSquare,
+  Mail,
 } from "lucide-react";
 import AdBanner from "./components/AdBanner";
 
@@ -45,6 +49,41 @@ const tools = [
     description: "See how your page will appear in Google search results",
     icon: Eye,
     gradient: "from-orange-500 to-amber-500",
+  },
+  {
+    id: "headline-analyzer",
+    name: "Headline Analyzer",
+    description: "Score headlines for engagement potential and get improvement suggestions",
+    icon: FileText,
+    gradient: "from-purple-500 to-pink-500",
+  },
+  {
+    id: "readability-checker",
+    name: "Readability Checker",
+    description: "Analyze content for readability scores and get improvement suggestions",
+    icon: BookOpen,
+    gradient: "from-blue-500 to-indigo-500",
+  },
+  {
+    id: "content-calendar-template",
+    name: "Content Calendar Template",
+    description: "Simple planning tool for content schedules",
+    icon: Calendar,
+    gradient: "from-green-500 to-teal-500",
+  },
+  {
+    id: "social-media-caption-generator",
+    name: "Social Media Caption Generator",
+    description: "Create engaging captions for social posts",
+    icon: MessageSquare,
+    gradient: "from-pink-500 to-rose-500",
+  },
+  {
+    id: "email-subject-line-tester",
+    name: "Email Subject Line Tester",
+    description: "Test effectiveness of email subject lines",
+    icon: Mail,
+    gradient: "from-blue-500 to-violet-500",
   },
   {
     id: "meta-tag-generator",
