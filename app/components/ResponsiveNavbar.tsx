@@ -4,14 +4,41 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Menu, X, Settings } from "lucide-react";
 
+// Tool categories
+const toolCategories = [
+  {
+    id: "seo",
+    name: "SEO Tools",
+    path: "/?category=seo"
+  },
+  {
+    id: "content",
+    name: "Content Tools",
+    path: "/?category=content"
+  },
+  {
+    id: "social",
+    name: "Social & Email",
+    path: "/?category=social"
+  }
+];
+
 export default function ResponsiveNavbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 10);
     };
+
+    // Get the category from URL if present
+    const urlParams = new URLSearchParams(window.location.search);
+    const category = urlParams.get('category');
+    if (category) {
+      setActiveCategory(category);
+    }
 
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
@@ -35,6 +62,33 @@ export default function ResponsiveNavbar() {
           </Link>
 
           {/* Desktop Navigation */}
+          <div className="hidden md:flex items-center justify-center flex-1">
+            {/* Category Tabs */}
+            <div className="inline-flex bg-gray-100 p-1 rounded-lg shadow-sm">
+              <Link 
+                href="/"
+                className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-300 ${
+                  !activeCategory ? "bg-white text-blue-600 shadow-sm" : "text-gray-600 hover:text-gray-800 hover:bg-gray-50"
+                }`}
+              >
+                All Tools
+              </Link>
+              
+              {toolCategories.map((category) => (
+                <Link
+                  key={category.id}
+                  href={category.path}
+                  className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-300 ${
+                    activeCategory === category.id ? "bg-white text-blue-600 shadow-sm" : "text-gray-600 hover:text-gray-800 hover:bg-gray-50"
+                  }`}
+                >
+                  {category.name}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Right Navigation */}
           <div className="hidden md:flex items-center space-x-1">
             <Link 
               href="/" 
@@ -80,6 +134,33 @@ export default function ResponsiveNavbar() {
             >
               Home
             </Link>
+            
+            {/* Mobile Category Tabs */}
+            <div className="my-2 bg-gray-100 p-1 rounded-lg">
+              <Link 
+                href="/"
+                className={`block px-4 py-2 mb-1 rounded-md text-sm font-medium transition-all duration-300 ${
+                  !activeCategory ? "bg-white text-blue-600 shadow-sm" : "text-gray-600 hover:text-gray-800 hover:bg-gray-50"
+                }`}
+                onClick={() => setIsMenuOpen(false)}
+              >
+                All Tools
+              </Link>
+              
+              {toolCategories.map((category) => (
+                <Link
+                  key={category.id}
+                  href={category.path}
+                  className={`block px-4 py-2 mb-1 rounded-md text-sm font-medium transition-all duration-300 ${
+                    activeCategory === category.id ? "bg-white text-blue-600 shadow-sm" : "text-gray-600 hover:text-gray-800 hover:bg-gray-50"
+                  }`}
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  {category.name}
+                </Link>
+              ))}
+            </div>
+            
             <Link 
               href="/about" 
               className="block px-4 py-3 text-sm font-medium text-gray-700 hover:text-blue-600 hover:bg-gray-50 rounded-lg transition-all duration-200"

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
+import { useState, useEffect } from "react";
 import {
   Globe,
   Tag,
@@ -129,7 +130,73 @@ const tools = [
   },
 ];
 
+// Tool categories
+const toolCategories = [
+  {
+    id: "seo",
+    name: "SEO Tools",
+    icon: Globe,
+    tools: tools.filter(tool => 
+      ["schema-markup-generator", "broken-link-checker", "keyword-research-tool", 
+       "serp-preview-tool", "meta-tag-generator", "keyword-density-checker", 
+       "sitemap-generator", "robots-txt-generator"].includes(tool.id)
+    )
+  },
+  {
+    id: "content",
+    name: "Content Tools",
+    icon: FileText,
+    tools: tools.filter(tool => 
+      ["headline-analyzer", "readability-checker", "content-calendar-template", 
+       "word-counter", "title-description-checker"].includes(tool.id)
+    )
+  },
+  {
+    id: "social",
+    name: "Social & Email",
+    icon: MessageSquare,
+    tools: tools.filter(tool => 
+      ["social-media-caption-generator", "email-subject-line-tester"].includes(tool.id)
+    )
+  }
+];
+
 export default function Home() {
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [displayedTools, setDisplayedTools] = useState(tools);
+
+  useEffect(() => {
+    // Get category from URL if present
+    const urlParams = new URLSearchParams(window.location.search);
+    const category = urlParams.get('category');
+    if (category) {
+      filterTools(category);
+    }
+  }, []);
+
+  const filterTools = (categoryId: string | null) => {
+    setActiveCategory(categoryId);
+    
+    if (!categoryId || categoryId === "all") {
+      setDisplayedTools(tools);
+    } else {
+      const filtered = tools.filter(tool => {
+        if (categoryId === "seo") {
+          return ["schema-markup-generator", "broken-link-checker", "keyword-research-tool", 
+                 "serp-preview-tool", "meta-tag-generator", "keyword-density-checker", 
+                 "sitemap-generator", "robots-txt-generator"].includes(tool.id);
+        } else if (categoryId === "content") {
+          return ["headline-analyzer", "readability-checker", "content-calendar-template", 
+                 "word-counter", "title-description-checker"].includes(tool.id);
+        } else if (categoryId === "social") {
+          return ["social-media-caption-generator", "email-subject-line-tester"].includes(tool.id);
+        }
+        return false;
+      });
+      setDisplayedTools(filtered);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
       {/* Main Content */}
@@ -139,7 +206,7 @@ export default function Home() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="text-center mb-8 md:mb-16"
+          className="text-center mb-8 md:mb-12"
         >
           <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-gray-900 mb-4">
             Powerful SEO Tools
@@ -154,7 +221,7 @@ export default function Home() {
 
         {/* Tools Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mb-8 md:mb-16">
-          {tools.map((tool, index) => (
+          {displayedTools.map((tool, index) => (
             <motion.div
               key={tool.id}
               initial={{ opacity: 0, y: 20 }}
