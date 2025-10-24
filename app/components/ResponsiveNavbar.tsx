@@ -64,26 +64,32 @@ export default function ResponsiveNavbar() {
           {/* Desktop Navigation */}
           <div className="hidden md:flex items-center justify-center flex-1">
             {/* Category Tabs */}
-            <div className="inline-flex bg-gray-100 p-1 rounded-lg shadow-sm">
-              <Link 
+            <div className="inline-flex bg-gray-100 p-1 rounded-lg shadow-sm" role="tablist" aria-label="Tool Categories">
+              <a 
                 href="/"
-                className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-300 ${
+                className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
                   !activeCategory ? "bg-white text-blue-600 shadow-sm" : "text-gray-600 hover:text-gray-800 hover:bg-gray-50"
                 }`}
+                role="tab"
+                aria-selected={!activeCategory}
+                aria-controls="all-tools-panel"
               >
                 All Tools
-              </Link>
+              </a>
               
               {toolCategories.map((category) => (
-                <Link
+                <a
                   key={category.id}
                   href={category.path}
-                  className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-300 ${
+                  className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
                     activeCategory === category.id ? "bg-white text-blue-600 shadow-sm" : "text-gray-600 hover:text-gray-800 hover:bg-gray-50"
                   }`}
+                  role="tab"
+                  aria-selected={activeCategory === category.id}
+                  aria-controls={`${category.id}-tools-panel`}
                 >
                   {category.name}
-                </Link>
+                </a>
               ))}
             </div>
           </div>
@@ -137,27 +143,25 @@ export default function ResponsiveNavbar() {
             
             {/* Mobile Category Tabs */}
             <div className="my-2 bg-gray-100 p-1 rounded-lg">
-              <Link 
+              <a 
                 href="/"
                 className={`block px-4 py-2 mb-1 rounded-md text-sm font-medium transition-all duration-300 ${
                   !activeCategory ? "bg-white text-blue-600 shadow-sm" : "text-gray-600 hover:text-gray-800 hover:bg-gray-50"
                 }`}
-                onClick={() => setIsMenuOpen(false)}
               >
                 All Tools
-              </Link>
+              </a>
               
               {toolCategories.map((category) => (
-                <Link
+                <a
                   key={category.id}
                   href={category.path}
                   className={`block px-4 py-2 mb-1 rounded-md text-sm font-medium transition-all duration-300 ${
                     activeCategory === category.id ? "bg-white text-blue-600 shadow-sm" : "text-gray-600 hover:text-gray-800 hover:bg-gray-50"
                   }`}
-                  onClick={() => setIsMenuOpen(false)}
                 >
                   {category.name}
-                </Link>
+                </a>
               ))}
             </div>
             

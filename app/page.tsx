@@ -174,6 +174,22 @@ export default function Home() {
     }
   }, []);
 
+  // Add this effect to handle URL changes while on the page
+  useEffect(() => {
+    const handleRouteChange = () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const category = urlParams.get('category');
+      filterTools(category);
+    };
+
+    // Listen for popstate events (browser back/forward)
+    window.addEventListener('popstate', handleRouteChange);
+
+    return () => {
+      window.removeEventListener('popstate', handleRouteChange);
+    };
+  }, []);
+
   const filterTools = (categoryId: string | null) => {
     setActiveCategory(categoryId);
     
