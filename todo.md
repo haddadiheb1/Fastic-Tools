@@ -8,10 +8,8 @@
 
 ### Backend Role
 - Implement APIs and services adhering to established backend conventions, naming, and folder structure.
-- Follow existing authentication, authorization, and error-handling patterns.
-- Use current database schema and migration practices; do not alter shared models without approval.
-- Write unit and integration tests consistent with the project’s test suite style.
-
+- Never expose AI API keys on the client side.
+- Use HTTPS and CORS protection for frontend-backend communication.
 ### General Cross-Task Rules
 - Always pull the latest main branch before starting and push feature branches with clear, conventional-commit messages.
 - Document any new environment variables, endpoints, or architectural decisions in the project wiki.
