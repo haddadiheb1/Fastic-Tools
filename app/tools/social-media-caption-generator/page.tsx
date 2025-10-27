@@ -1,409 +1,428 @@
 "use client";
 
+import { MessageSquare, Clipboard, Hash } from "lucide-react";
 import { useState } from "react";
-import { MessageSquare, Copy, RefreshCw } from "lucide-react";
 import ToolLayout from "@/app/components/ToolLayout";
 
-type Platform = "instagram" | "facebook" | "twitter" | "linkedin";
-type Tone = "professional" | "casual" | "humorous" | "inspirational";
+type SocialPlatform = "instagram" | "twitter" | "facebook" | "linkedin";
+
+interface PlatformConfig {
+  name: string;
+  characterLimit: number;
+  hashtagLimit: number;
+  icon: React.ReactNode;
+}
 
 export default function SocialMediaCaptionGenerator() {
-  const [topic, setTopic] = useState("");
-  const [platform, setPlatform] = useState<Platform>("instagram");
-  const [tone, setTone] = useState<Tone>("casual");
-  const [includeHashtags, setIncludeHashtags] = useState(true);
-  const [includeEmojis, setIncludeEmojis] = useState(true);
-  const [includeCallToAction, setIncludeCallToAction] = useState(true);
-  const [generatedCaptions, setGeneratedCaptions] = useState<string[]>([]);
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [topic, setTopic] = useState<string>("");
+  const [tone, setTone] = useState<string>("professional");
+  const [includeHashtags, setIncludeHashtags] = useState<boolean>(true);
+  const [customHashtags, setCustomHashtags] = useState<string>("");
+  const [selectedPlatform, setSelectedPlatform] = useState<SocialPlatform>("instagram");
+  const [generatedCaption, setGeneratedCaption] = useState<string>("");
+  const [copied, setCopied] = useState<boolean>(false);
 
-  // Sample captions for each platform and tone
-  const captionTemplates = {
+  // Platform configurations
+  const platforms: Record<SocialPlatform, PlatformConfig> = {
     instagram: {
-      professional: [
-        "Elevate your [topic] strategy with these expert insights. Learn how to maximize your results and stay ahead of the competition. #[topic] #ProfessionalTips",
-        "The latest trends in [topic] are changing how businesses operate. Here's what you need to know to adapt and thrive. #[topic] #BusinessStrategy",
-        "Quality [topic] solutions require attention to detail. Our team delivers excellence in every project. #[topic] #ProfessionalServices"
-      ],
-      casual: [
-        "Just hanging out with [topic] today! Anyone else obsessed with this? 😍 Drop a comment if you're a fan too! #[topic] #GoodVibes",
-        "That moment when [topic] makes your whole day better ✨ What's your favorite thing about it? #[topic] #DailyJoy",
-        "Weekend vibes with [topic] 🙌 Nothing better than taking time for what you love! #[topic] #WeekendFun"
-      ],
-      humorous: [
-        "When [topic] is life but also your biggest challenge 😂 Who else can relate to this struggle? #[topic] #TheStruggleIsReal",
-        "Me trying to explain [topic] to my friends who just don't get it 🤣 *cue confused faces* #[topic] #ExplainItToMe",
-        "If [topic] were a person, it would definitely be the one bringing snacks to the party uninvited. And we love that! 🍕 #[topic] #JustForLaughs"
-      ],
-      inspirational: [
-        "Every journey with [topic] begins with a single step. What amazing things could you achieve if you started today? ✨ #[topic] #Motivation",
-        "The challenges of [topic] only make the victories sweeter. Keep pushing forward toward your dreams. 🌟 #[topic] #NeverGiveUp",
-        "Let [topic] be the light that guides you through difficult times. You have the strength within you to overcome any obstacle. 💪 #[topic] #Inspiration"
-      ]
+      name: "Instagram",
+      characterLimit: 2200,
+      hashtagLimit: 30,
+      icon: <MessageSquare className="h-5 w-5" />
+    },
+    twitter: {
+      name: "Twitter/X",
+      characterLimit: 280,
+      hashtagLimit: 5,
+      icon: <MessageSquare className="h-5 w-5" />
     },
     facebook: {
+      name: "Facebook",
+      characterLimit: 5000,
+      hashtagLimit: 10,
+      icon: <MessageSquare className="h-5 w-5" />
+    },
+    linkedin: {
+      name: "LinkedIn",
+      characterLimit: 3000,
+      hashtagLimit: 10,
+      icon: <MessageSquare className="h-5 w-5" />
+    }
+  };
+
+  // Tone options
+  const toneOptions = [
+    { value: "professional", label: "Professional" },
+    { value: "casual", label: "Casual" },
+    { value: "humorous", label: "Humorous" },
+    { value: "inspirational", label: "Inspirational" },
+    { value: "promotional", label: "Promotional" }
+  ];
+
+  // Template captions based on platform and tone
+  const captionTemplates: Record<SocialPlatform, Record<string, string[]>> = {
+    instagram: {
       professional: [
-        "Our latest insights on [topic] reveal important trends for businesses in 2023. Read our full analysis and discover how these changes might impact your strategy moving forward.",
-        "We're excited to share our professional perspective on [topic]. After extensive research, we've compiled the key factors that contribute to success in this area.",
-        "Looking to enhance your [topic] approach? Our team has developed a comprehensive framework that addresses common challenges and provides actionable solutions."
+        "Elevating our approach to {topic}. What strategies have worked for you? #professional #{topic}",
+        "Sharing insights on {topic} that can transform your perspective. Swipe to learn more. #{topic}",
+        "The key principles of {topic} that every professional should understand. What would you add to this list?"
       ],
       casual: [
-        "Hey friends! Just wanted to share some thoughts about [topic] today. Has anyone else been thinking about this lately? Let's chat in the comments!",
-        "Spending my afternoon exploring [topic] and loving every minute of it! What are you all up to today?",
-        "Nothing beats a good [topic] session to brighten up the day! Who else is a fan? Share your experiences below!"
+        "Just thinking about {topic} today! Anyone else obsessed with this? 😊 #{topic}",
+        "That moment when {topic} changes everything! Who can relate? ✨ #{topic}",
+        "Exploring {topic} on this beautiful day. What's your experience? 👇 #{topic}"
       ],
       humorous: [
-        "That awkward moment when you're deep into [topic] and someone asks what you're doing with your life. Um... being awesome, obviously! 😂",
-        "My relationship status with [topic]: It's complicated. Sometimes we're best friends, sometimes we need space. Anyone else feel this way?",
-        "If my browser history was made public, everyone would know about my unhealthy obsession with [topic]. No regrets though! 🤣"
+        "When they said {topic} would be easy... 🤣 Narrator: It was not. #{topic}",
+        "Me trying to master {topic} for the 100th time. Send help (or coffee)! ☕ #{topic}",
+        "Plot twist: {topic} is actually way more fun than it sounds! Who knew? 😂 #{topic}"
       ],
       inspirational: [
-        "Your journey with [topic] may not always be easy, but remember that every expert was once a beginner. Keep moving forward, one step at a time.",
-        "Don't let fear stop you from exploring [topic]. The greatest growth happens outside your comfort zone. What will you discover today?",
-        "When life presents challenges related to [topic], remember that these obstacles are opportunities to demonstrate your resilience and determination."
+        "The journey through {topic} teaches us resilience and growth. What has your journey taught you? ✨ #{topic}",
+        "Never underestimate the power of {topic} to transform your perspective. Embrace the journey! 🌟 #{topic}",
+        "Your approach to {topic} today shapes your opportunities tomorrow. Keep pushing forward! 💫 #{topic}"
+      ],
+      promotional: [
+        "Unlock the secrets of {topic} with our latest offering! Limited spots available. Link in bio! 🔥 #{topic}",
+        "Transform your approach to {topic} with our proven methods. Special offer ends today! 💯 #{topic}",
+        "The wait is over! Our {topic} solution is now available. Be among the first to experience it! 🚀 #{topic}"
       ]
     },
     twitter: {
       professional: [
-        "New insights on [topic] reveal opportunities for innovation and growth in today's market. #[topic] #BusinessStrategy",
-        "Just published our analysis of [topic] trends for Q3. Key finding: adaptation is crucial for success. #[topic] #MarketAnalysis",
-        "5 professional tips to enhance your [topic] approach and drive measurable results. #[topic] #ProfessionalDevelopment"
+        "{topic} continues to evolve in our industry. What trends are you watching? #{topic}",
+        "3 key insights about {topic} that changed my professional approach: [Thread] #{topic}",
+        "Just published my thoughts on {topic}. Would appreciate your professional feedback. #{topic}"
       ],
       casual: [
-        "Currently obsessed with [topic]! Anyone have recommendations to share? #[topic] #JustCurious",
-        "Friday thoughts: [topic] is underrated. That's the tweet. #[topic] #RandomThoughts",
-        "Can't stop thinking about [topic] lately. Is this normal or should I seek help? 😅 #[topic]"
+        "Anyone else thinking about {topic} today? Share your thoughts! #{topic}",
+        "Hot take: {topic} isn't as complicated as people make it seem. Agree? #{topic}",
+        "Currently exploring {topic} and loving the journey! What should I know? #{topic}"
       ],
       humorous: [
-        "Me: I'll just spend 5 minutes on [topic]. *3 hours later* Me: What year is it? #[topic] #TimeTravel",
-        "My brain during important meetings: Remember that random [topic] fact from 2015? Now's the time! #[topic] #BrainFail",
-        "No one: Absolutely no one: Me: Let me tell you about [topic] in excruciating detail! #[topic] #SorryNotSorry"
+        "Me vs {topic}: a never-ending battle. Currently losing. Send reinforcements! 😂 #{topic}",
+        "Pro tip: Don't try to learn {topic} while sleep deprived. Ask me how I know... 🙃 #{topic}",
+        "Plot twist: {topic} is actually hilarious when you're doing it wrong! 🤣 #{topic}"
       ],
       inspirational: [
-        "Your passion for [topic] today plants the seeds for tomorrow's success. Keep growing. #[topic] #Motivation",
-        "Don't let doubts stop your [topic] journey. The path may be difficult, but the view at the top is worth it. #[topic] #Believe",
-        "In a world of followers, be the one who innovates in [topic]. Your unique perspective matters. #[topic] #BeYourself"
+        "Your journey with {topic} doesn't have to be perfect to be worthwhile. Keep going! ✨ #{topic}",
+        "The obstacles in {topic} aren't stopping points—they're learning opportunities. Embrace them! #{topic}",
+        "One small step in {topic} today can lead to giant leaps tomorrow. What's your first step? #{topic}"
+      ],
+      promotional: [
+        "Excited to announce our new approach to {topic}! Check out the link for exclusive access. #{topic}",
+        "Transform your {topic} strategy with our latest tool—launching today! Early bird pricing ends soon. #{topic}",
+        "We solved the biggest challenges in {topic}. See how: [link] #{topic}"
+      ]
+    },
+    facebook: {
+      professional: [
+        "I'm excited to share my latest insights on {topic}. As professionals in this field, we often encounter challenges that require innovative solutions. I'd love to hear your thoughts and experiences on this matter.\n\n#Professional #{topic}",
+        "Today I'm diving deep into {topic} and exploring how it impacts our industry. The landscape is constantly evolving, and staying informed is crucial for success. What aspects of {topic} do you find most valuable in your work?\n\n#{topic}",
+        "Professional development in {topic} requires continuous learning and adaptation. I've compiled some key resources that have helped me grow in this area. Feel free to share your own recommendations in the comments!\n\n#ProfessionalDevelopment #{topic}"
+      ],
+      casual: [
+        "Just thinking out loud about {topic} today! It's fascinating how much this affects our daily lives. Anyone else find themselves pondering this lately? Let's chat about it!\n\n#{topic}",
+        "Weekend thoughts on {topic}... It's amazing how perspectives can change over time. What's your take on this? Drop your thoughts below!\n\n#{topic}",
+        "Casually exploring {topic} on this lovely day and wanted to share some thoughts. Nothing too serious, just opening up a conversation. Who else is interested in this?\n\n#{topic}"
+      ],
+      humorous: [
+        "That moment when you think you understand {topic} and then reality hits you like a ton of bricks! 🤣 Who else has been there? Share your {topic} fails below so I feel less alone!\n\n#{topic}",
+        "My journey with {topic} has been like trying to assemble furniture without instructions—confusing, slightly painful, but somehow entertaining! Anyone else relate? 😂\n\n#{topic}",
+        "They said {topic} would be easy. They lied. Here's my story of spectacular failures and occasional victories! Warning: contains mild sarcasm and excessive coffee consumption. ☕\n\n#{topic}"
+      ],
+      inspirational: [
+        "The path through {topic} isn't always clear, but every step forward is progress worth celebrating. Remember that your journey is unique, and the challenges you overcome today build the strength you'll need tomorrow. ✨\n\n#Inspiration #{topic}",
+        "I've learned that {topic} isn't just about reaching a destination—it's about growing through the process. The obstacles we face aren't roadblocks; they're opportunities for transformation. What has your journey taught you?\n\n#{topic}",
+        "Never underestimate the power of persistence when it comes to {topic}. Your breakthrough might be just around the corner. Keep believing, keep working, keep moving forward. Your future self will thank you. 🌟\n\n#NeverGiveUp #{topic}"
+      ],
+      promotional: [
+        "🎉 EXCITING ANNOUNCEMENT! 🎉\nWe've just launched our revolutionary approach to {topic} that's changing the game! For a limited time, get exclusive access at a special introductory price. Don't miss this opportunity to transform your experience with {topic}!\n\n#SpecialOffer #{topic}",
+        "Are you struggling with {topic}? Our team has developed a comprehensive solution that addresses all your pain points! Join thousands of satisfied customers who have already transformed their approach to {topic}. Click the link to learn more!\n\n#{topic}",
+        "The wait is OVER! After months of development, our {topic} product is now available! Be among the first to experience the difference. Early adopters receive bonus materials valued at $197—absolutely FREE! Limited spots available.\n\n#Launch #{topic}"
       ]
     },
     linkedin: {
       professional: [
-        "I'm excited to share my latest insights on [topic], drawing from 5+ years of experience in this field. What strategies have you found effective? #[topic] #ProfessionalDevelopment",
-        "Our team recently completed a comprehensive analysis of [topic] trends across industries. The data reveals three key opportunities for growth that many organizations are missing. #[topic] #MarketInsights",
-        "The landscape of [topic] is evolving rapidly. To stay competitive, professionals must adapt by developing these five critical skills. What would you add to this list? #[topic] #CareerDevelopment"
+        "I'm pleased to share my professional insights on {topic}, drawing from over a decade of experience in the industry. The landscape continues to evolve, presenting both challenges and opportunities for growth-minded professionals.\n\nI'd appreciate hearing your perspectives on how {topic} is shaping your professional journey.\n\n#ProfessionalDevelopment #{topic}",
+        "Today I'm examining the intersection of innovation and tradition in {topic}. As industry leaders, we must balance proven methodologies with forward-thinking approaches.\n\nWhat strategies have you implemented to stay ahead of the curve while maintaining core competencies in {topic}?\n\n#Innovation #{topic}",
+        "I recently participated in a thought leadership panel discussing the future of {topic}. The consensus among experts suggests a paradigm shift in how we approach these challenges.\n\nI'm curious: How is your organization adapting to these emerging trends in {topic}?\n\n#ThoughtLeadership #{topic}"
       ],
       casual: [
-        "Just finished an interesting webinar on [topic]. The presenter shared some valuable perspectives that challenged my thinking. Has anyone else been exploring this area recently? #[topic] #ProfessionalLearning",
-        "Taking a moment to appreciate how [topic] has evolved throughout my career. What professional developments have you found most impactful? #[topic] #CareerReflection",
-        "Friday reflection: How [topic] continues to shape our industry in unexpected ways. What's your take on these changes? #[topic] #IndustryTrends"
+        "Reflecting on {topic} today and how it's evolved throughout my career journey. It's fascinating to see how approaches have changed over time.\n\nWhat aspects of {topic} do you find most interesting in your professional life?\n\n#{topic}",
+        "Just finished an insightful book on {topic} that challenged some of my long-held assumptions. Always valuable to gain fresh perspectives!\n\nHave you encountered any resources recently that shifted your thinking on {topic}?\n\n#ProfessionalGrowth #{topic}",
+        "Coffee thoughts on {topic} this morning... It's remarkable how this area continues to impact our professional landscape. Would love to hear what others in my network think about this!\n\n#{topic}"
       ],
       humorous: [
-        "That moment when you're the only one excited about [topic] in a meeting... but you know it's the future! Anyone else been the lone enthusiast in their organization? #[topic] #WorkLifeHumor",
-        "LinkedIn post formula: 1) Dramatic one-line paragraphs 2) Mention [topic] 3) Claim to have all the answers 4) Don't actually share any 5) #Inspired #Blessed #[topic] (Just kidding... or am I?)",
-        "My professional development plan: 1. Learn about [topic] 2. Become slightly overconfident 3. Realize how much I don't know 4. Actual learning begins! Can anyone relate? #[topic] #LearningJourney"
+        "They say mastering {topic} is straightforward. They also say the same about quantum physics! 😄\n\nAfter numerous attempts and coffee-fueled late nights, I've gathered some practical insights that might save you from the same learning curve.\n\nWho else has battle scars from their {topic} journey?\n\n#{topic}",
+        "My professional relationship with {topic} can best be described as \"complicated.\" We've had our ups and downs, moments of brilliant clarity followed by profound confusion.\n\nI can't be the only one with this experience! Who else has a love-hate relationship with {topic}?\n\n#{topic}",
+        "Attempting to explain {topic} to non-industry colleagues is my favorite party trick. The looks of polite confusion are priceless! 😂\n\nAll jokes aside, bridging knowledge gaps in specialized fields is an important skill. How do you make complex topics accessible to broader audiences?\n\n#{topic}"
       ],
       inspirational: [
-        "The challenges I faced with [topic] taught me more than any success ever could. Embrace the difficulties in your professional journey—they're shaping you into the leader you're meant to become. #[topic] #LeadershipLessons",
-        "Your expertise in [topic] isn't built overnight. It's forged through consistent effort, continuous learning, and the courage to push beyond comfortable boundaries. What professional mountain are you climbing today? #[topic] #ProfessionalGrowth",
-        "When I started working with [topic], I doubted my abilities. Today, I'm helping others navigate this complex field. Remember: your current challenges are developing tomorrow's expertise. #[topic] #CareerDevelopment"
+        "Throughout my career journey with {topic}, I've learned that persistence often matters more than perfection. Every setback has ultimately led to greater understanding and more innovative approaches.\n\nRemember: Your greatest professional growth often comes from your biggest challenges.\n\n#ProfessionalJourney #{topic}",
+        "When I began working with {topic}, I faced significant obstacles that seemed insurmountable. Today, those same challenges have become the foundation of my expertise.\n\nTo those currently struggling: Your persistence today builds your expertise for tomorrow.\n\n#ProfessionalGrowth #{topic}",
+        "The landscape of {topic} is constantly evolving, requiring continuous adaptation and learning. This isn't just a challenge—it's an opportunity to demonstrate resilience and vision.\n\nEmbracing change in your professional journey doesn't just help you survive—it helps you thrive.\n\n#CareerDevelopment #{topic}"
+      ],
+      promotional: [
+        "I'm pleased to announce that our team has developed an innovative solution for {topic} challenges facing professionals today. After extensive research and collaboration with industry leaders, we've created a framework that delivers measurable results.\n\nLearn more about how we're transforming approaches to {topic} through the link in the comments.\n\n#Innovation #{topic}",
+        "Based on feedback from our professional network, we've identified key pain points in {topic} that many organizations struggle to address effectively.\n\nIn response, we've developed a comprehensive program that provides practical strategies and implementation support.\n\nInterested in learning more? I'd be happy to connect.\n\n#{topic}",
+        "Exciting news! After months of development, we're launching our professional workshop series on {topic}. Designed for industry professionals seeking to enhance their capabilities, this program combines theoretical knowledge with practical application.\n\nLimited spots available for our inaugural session. Details in comments.\n\n#ProfessionalDevelopment #{topic}"
       ]
     }
   };
 
-  // Hashtag suggestions for different topics
-  const hashtagSuggestions: Record<string, string[]> = {
-    marketing: ["#MarketingTips", "#DigitalMarketing", "#ContentStrategy", "#MarketingLife"],
-    fitness: ["#FitnessGoals", "#WorkoutMotivation", "#HealthyLifestyle", "#FitnessJourney"],
-    food: ["#FoodLover", "#Foodie", "#FoodPhotography", "#RecipeShare"],
-    travel: ["#TravelGram", "#Wanderlust", "#TravelPhotography", "#ExploreMore"],
-    business: ["#Entrepreneur", "#BusinessTips", "#SmallBusiness", "#BusinessGrowth"],
-    technology: ["#TechNews", "#Innovation", "#DigitalTransformation", "#TechTrends"],
-    fashion: ["#StyleInspo", "#FashionTrends", "#OOTD", "#StyleGuide"],
-    beauty: ["#BeautyTips", "#SkincareTips", "#MakeupLover", "#BeautyRoutine"],
-    education: ["#Learning", "#EducationMatters", "#StudentLife", "#TeacherLife"],
-    photography: ["#PhotoOfTheDay", "#PhotographyLovers", "#VisualStory", "#CameraSkills"]
+  // Generate suggested hashtags based on topic
+  const generateHashtags = (topic: string): string[] => {
+    if (!topic) return [];
+    
+    // Split topic into words
+    const words = topic.toLowerCase().split(/\s+/).filter(word => word.length > 0);
+    
+    // Generate hashtags from topic words
+    const topicHashtags = words.map(word => word.replace(/[^\w]/g, ''));
+    
+    // Common hashtags by category
+    const commonHashtags: Record<string, string[]> = {
+      marketing: ["marketing", "digitalmarketing", "socialmedia", "branding", "contentcreator"],
+      business: ["business", "entrepreneur", "success", "leadership", "innovation"],
+      technology: ["tech", "innovation", "digital", "future", "software"],
+      health: ["health", "wellness", "fitness", "mindfulness", "selfcare"],
+      education: ["learning", "education", "knowledge", "growth", "skills"],
+      general: ["trending", "inspiration", "motivation", "growth", "community"]
+    };
+    
+    // Determine category based on topic words (simplified approach)
+    let category = "general";
+    const categoryKeywords: Record<string, string[]> = {
+      marketing: ["marketing", "brand", "social", "content", "seo", "ads"],
+      business: ["business", "entrepreneur", "startup", "company", "success"],
+      technology: ["tech", "software", "app", "digital", "code", "data"],
+      health: ["health", "fitness", "wellness", "diet", "exercise"],
+      education: ["learn", "education", "course", "study", "teach"]
+    };
+    
+    for (const [cat, keywords] of Object.entries(categoryKeywords)) {
+      if (keywords.some(keyword => words.some(word => word.includes(keyword)))) {
+        category = cat;
+        break;
+      }
+    }
+    
+    // Combine topic hashtags with common hashtags from the category
+    const allHashtags = [...topicHashtags, ...commonHashtags[category]];
+    
+    // Remove duplicates and limit to platform's hashtag limit
+    return [...new Set(allHashtags)].slice(0, platforms[selectedPlatform].hashtagLimit);
   };
 
-  // Call to action templates
-  const ctaTemplates = {
-    instagram: [
-      "Double tap if you agree! 👆",
-      "Save this post for later! 🔖",
-      "Tag someone who needs to see this! 👥",
-      "Share your thoughts in the comments below! 💭"
-    ],
-    facebook: [
-      "Like and share if you found this helpful!",
-      "Comment below with your experience!",
-      "What are your thoughts on this? Let us know below!",
-      "Tag a friend who would appreciate this information!"
-    ],
-    twitter: [
-      "RT if you agree!",
-      "Share your thoughts in the replies!",
-      "Like and bookmark for later!",
-      "What's your take on this? Reply below!"
-    ],
-    linkedin: [
-      "What's your experience with this? I'd love to hear your thoughts in the comments.",
-      "If you found this valuable, consider sharing it with your network.",
-      "Who in your network would benefit from this information? Tag them below.",
-      "Agree or disagree? Let's start a professional discussion in the comments."
-    ]
-  };
-
-  // Emoji sets for different tones
-  const emojiSets = {
-    professional: ["📊", "📈", "💼", "🔍", "📝", "✅", "📌", "🔑", "📢", "🎯"],
-    casual: ["😊", "✨", "👍", "🙌", "💕", "🌟", "🎉", "😍", "👏", "💯"],
-    humorous: ["😂", "🤣", "😅", "🙃", "😜", "🤪", "😎", "🤦‍♀️", "🤷‍♂️", "👻"],
-    inspirational: ["💪", "🌈", "⭐", "🔆", "🌱", "🚀", "🌞", "💫", "🌠", "🙏"]
-  };
-
-  const generateCaptions = () => {
+  // Generate caption
+  const generateCaption = () => {
     if (!topic.trim()) return;
     
-    setIsGenerating(true);
+    // Get random template for selected platform and tone
+    const templates = captionTemplates[selectedPlatform][tone];
+    const template = templates[Math.floor(Math.random() * templates.length)];
     
-    // Simulate generation delay
-    setTimeout(() => {
-      const templates = captionTemplates[platform][tone];
-      const generatedResults: string[] = [];
+    // Replace topic placeholder
+    let caption = template.replace(/{topic}/g, topic);
+    
+    // Add hashtags if enabled
+    if (includeHashtags) {
+      const hashtags = customHashtags.trim() 
+        ? customHashtags.split(/\s+/).map(tag => tag.startsWith('#') ? tag : `#${tag}`)
+        : generateHashtags(topic).map(tag => `#${tag}`);
       
-      // Generate 3 captions
-      for (let i = 0; i < 3; i++) {
-        // Select a template randomly
-        const templateIndex = Math.floor(Math.random() * templates.length);
-        let caption = templates[templateIndex].replace(/\[topic\]/g, topic);
-        
-        // Add hashtags if enabled
-        if (includeHashtags) {
-          const topicKey = Object.keys(hashtagSuggestions).find(key => 
-            topic.toLowerCase().includes(key.toLowerCase())
-          );
-          
-          const hashtags = topicKey 
-            ? hashtagSuggestions[topicKey].slice(0, 3).join(" ") 
-            : `#${topic.replace(/\s+/g, "")} #Content #Social`;
-          
-          if (!caption.includes("#")) {
-            caption += "\n\n" + hashtags;
-          }
+      // Add hashtags based on platform conventions
+      if (selectedPlatform === "instagram") {
+        caption += "\n\n";
+        caption += hashtags.join(" ");
+      } else if (selectedPlatform === "twitter") {
+        // Twitter hashtags are usually inline or at the end
+        if (!caption.includes('#')) {
+          caption += " " + hashtags.slice(0, 3).join(" ");
         }
-        
-        // Add emojis if enabled
-        if (includeEmojis) {
-          const emojis = emojiSets[tone];
-          const randomEmojis = Array.from({ length: 2 }, () => 
-            emojis[Math.floor(Math.random() * emojis.length)]
-          ).join(" ");
-          
-          // Add emojis at the beginning or end randomly
-          if (Math.random() > 0.5) {
-            caption = randomEmojis + " " + caption;
-          } else {
-            caption = caption + " " + randomEmojis;
-          }
-        }
-        
-        // Add call to action if enabled
-        if (includeCallToAction) {
-          const ctas = ctaTemplates[platform];
-          const randomCta = ctas[Math.floor(Math.random() * ctas.length)];
-          caption += "\n\n" + randomCta;
-        }
-        
-        generatedResults.push(caption);
+      } else {
+        caption += "\n\n";
+        caption += hashtags.join(" ");
       }
-      
-      setGeneratedCaptions(generatedResults);
-      setIsGenerating(false);
-    }, 1000);
+    }
+    
+    // Ensure caption is within character limit
+    const limit = platforms[selectedPlatform].characterLimit;
+    if (caption.length > limit) {
+      caption = caption.substring(0, limit - 3) + "...";
+    }
+    
+    setGeneratedCaption(caption);
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
+  // Copy to clipboard
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(generatedCaption);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
     <ToolLayout
       title="Social Media Caption Generator"
-      description="Create engaging captions for social posts"
+      description="Create engaging captions for your social media posts"
       icon={MessageSquare}
-      gradient="from-pink-500 to-rose-500"
+      gradient="from-pink-500 to-purple-500"
     >
       <div className="space-y-6">
-        <div className="bg-white rounded-lg shadow-md p-6">
-          <h2 className="text-xl font-semibold mb-4">Generate Your Caption</h2>
-          
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                What's your post about?
-              </label>
-              <input
-                type="text"
-                value={topic}
-                onChange={(e) => setTopic(e.target.value)}
-                placeholder="e.g., digital marketing tips, new product launch, behind the scenes"
-                className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-pink-500 focus:border-pink-500"
-              />
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Platform
-                </label>
-                <select
-                  value={platform}
-                  onChange={(e) => setPlatform(e.target.value as Platform)}
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-pink-500 focus:border-pink-500"
-                >
-                  <option value="instagram">Instagram</option>
-                  <option value="facebook">Facebook</option>
-                  <option value="twitter">Twitter</option>
-                  <option value="linkedin">LinkedIn</option>
-                </select>
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Tone
-                </label>
-                <select
-                  value={tone}
-                  onChange={(e) => setTone(e.target.value as Tone)}
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-pink-500 focus:border-pink-500"
-                >
-                  <option value="professional">Professional</option>
-                  <option value="casual">Casual</option>
-                  <option value="humorous">Humorous</option>
-                  <option value="inspirational">Inspirational</option>
-                </select>
-              </div>
-            </div>
-            
-            <div className="flex flex-wrap gap-4">
-              <div className="flex items-center">
-                <input
-                  id="hashtags"
-                  type="checkbox"
-                  checked={includeHashtags}
-                  onChange={(e) => setIncludeHashtags(e.target.checked)}
-                  className="h-4 w-4 text-pink-600 focus:ring-pink-500 border-gray-300 rounded"
-                />
-                <label htmlFor="hashtags" className="ml-2 block text-sm text-gray-700">
-                  Include hashtags
-                </label>
-              </div>
-              
-              <div className="flex items-center">
-                <input
-                  id="emojis"
-                  type="checkbox"
-                  checked={includeEmojis}
-                  onChange={(e) => setIncludeEmojis(e.target.checked)}
-                  className="h-4 w-4 text-pink-600 focus:ring-pink-500 border-gray-300 rounded"
-                />
-                <label htmlFor="emojis" className="ml-2 block text-sm text-gray-700">
-                  Include emojis
-                </label>
-              </div>
-              
-              <div className="flex items-center">
-                <input
-                  id="cta"
-                  type="checkbox"
-                  checked={includeCallToAction}
-                  onChange={(e) => setIncludeCallToAction(e.target.checked)}
-                  className="h-4 w-4 text-pink-600 focus:ring-pink-500 border-gray-300 rounded"
-                />
-                <label htmlFor="cta" className="ml-2 block text-sm text-gray-700">
-                  Include call to action
-                </label>
-              </div>
-            </div>
-            
-            <div>
+        {/* Platform Selection */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Select Platform
+          </label>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {(Object.keys(platforms) as SocialPlatform[]).map((platform) => (
               <button
-                onClick={generateCaptions}
-                disabled={!topic.trim() || isGenerating}
-                className="w-full flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-pink-600 hover:bg-pink-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-pink-500 disabled:bg-pink-300"
+                key={platform}
+                onClick={() => setSelectedPlatform(platform)}
+                className={`px-4 py-2 rounded-md text-sm font-medium flex items-center justify-center ${
+                  selectedPlatform === platform
+                    ? "bg-blue-600 text-white"
+                    : "bg-gray-100 text-gray-800 hover:bg-gray-200"
+                }`}
               >
-                {isGenerating ? (
-                  <>
-                    <RefreshCw className="animate-spin -ml-1 mr-2 h-4 w-4" />
-                    Generating...
-                  </>
-                ) : (
-                  "Generate Captions"
-                )}
+                {platforms[platform].icon}
+                <span className="ml-2">{platforms[platform].name}</span>
               </button>
-            </div>
+            ))}
+          </div>
+          <p className="mt-1 text-sm text-gray-500">
+            Character limit: {platforms[selectedPlatform].characterLimit} characters
+          </p>
+        </div>
+
+        {/* Topic Input */}
+        <div>
+          <label htmlFor="topic" className="block text-sm font-medium text-gray-700 mb-1">
+            What's your post about?
+          </label>
+          <input
+            type="text"
+            id="topic"
+            className="block w-full rounded-md border border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2"
+            placeholder="e.g., digital marketing, new product launch, industry trends"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+          />
+        </div>
+
+        {/* Tone Selection */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Select Tone
+          </label>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            {toneOptions.map((toneOption) => (
+              <button
+                key={toneOption.value}
+                onClick={() => setTone(toneOption.value)}
+                className={`px-3 py-2 rounded-md text-sm font-medium ${
+                  tone === toneOption.value
+                    ? "bg-blue-600 text-white"
+                    : "bg-gray-100 text-gray-800 hover:bg-gray-200"
+                }`}
+              >
+                {toneOption.label}
+              </button>
+            ))}
           </div>
         </div>
-        
-        {generatedCaptions.length > 0 && (
-          <div className="bg-white rounded-lg shadow-md p-6">
-            <h2 className="text-xl font-semibold mb-4">Generated Captions</h2>
-            <div className="space-y-4">
-              {generatedCaptions.map((caption, index) => (
-                <div key={index} className="bg-gray-50 p-4 rounded-lg relative group">
-                  <pre className="whitespace-pre-wrap text-sm text-gray-800 font-sans">
-                    {caption}
-                  </pre>
-                  <button
-                    onClick={() => copyToClipboard(caption)}
-                    className="absolute top-2 right-2 p-1.5 bg-white rounded-full shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
-                    title="Copy to clipboard"
-                  >
-                    <Copy className="h-4 w-4 text-gray-500" />
-                  </button>
-                </div>
-              ))}
-              
+
+        {/* Hashtag Options */}
+        <div>
+          <div className="flex items-center mb-2">
+            <input
+              id="include-hashtags"
+              type="checkbox"
+              className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+              checked={includeHashtags}
+              onChange={(e) => setIncludeHashtags(e.target.checked)}
+            />
+            <label htmlFor="include-hashtags" className="ml-2 block text-sm font-medium text-gray-700">
+              Include Hashtags
+            </label>
+          </div>
+          
+          {includeHashtags && (
+            <div>
+              <label htmlFor="custom-hashtags" className="block text-sm font-medium text-gray-700 mb-1">
+                Custom Hashtags (optional, space separated)
+              </label>
+              <div className="flex">
+                <span className="inline-flex items-center px-3 rounded-l-md border border-r-0 border-gray-300 bg-gray-50 text-gray-500">
+                  <Hash className="h-4 w-4" />
+                </span>
+                <input
+                  type="text"
+                  id="custom-hashtags"
+                  className="block w-full rounded-none rounded-r-md border border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2"
+                  placeholder="marketing digitalstrategy contentcreator"
+                  value={customHashtags}
+                  onChange={(e) => setCustomHashtags(e.target.value)}
+                />
+              </div>
+              <p className="mt-1 text-xs text-gray-500">
+                Leave empty to auto-generate relevant hashtags (max {platforms[selectedPlatform].hashtagLimit} for {platforms[selectedPlatform].name})
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Generate Button */}
+        <div className="flex justify-center">
+          <button
+            onClick={generateCaption}
+            disabled={!topic.trim()}
+            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-blue-300"
+          >
+            Generate Caption
+          </button>
+        </div>
+
+        {/* Generated Caption */}
+        {generatedCaption && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-medium text-gray-900">Your Caption</h3>
               <button
-                onClick={generateCaptions}
-                className="w-full flex justify-center items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-pink-500"
+                onClick={copyToClipboard}
+                className="inline-flex items-center px-3 py-1 border border-transparent text-sm font-medium rounded-md text-blue-700 bg-blue-100 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
               >
-                <RefreshCw className="mr-2 h-4 w-4" />
-                Generate More Captions
+                <Clipboard className="mr-1 h-4 w-4" />
+                {copied ? "Copied!" : "Copy"}
               </button>
+            </div>
+            <div className="bg-gray-50 rounded-md p-4">
+              <p className="whitespace-pre-wrap text-gray-800">{generatedCaption}</p>
+            </div>
+            <div className="flex justify-between text-sm text-gray-500">
+              <span>{generatedCaption.length} / {platforms[selectedPlatform].characterLimit} characters</span>
+              {includeHashtags && (
+                <span>
+                  {generatedCaption.match(/#\w+/g)?.length || 0} hashtags
+                </span>
+              )}
             </div>
           </div>
         )}
-        
-        <div className="bg-white rounded-lg shadow-md p-6">
-          <h2 className="text-xl font-semibold mb-4">Caption Writing Tips</h2>
-          <ul className="space-y-2 text-sm text-gray-700">
-            <li className="flex items-start">
-              <div className="mr-2 text-pink-500">•</div>
-              <p>Keep Instagram captions under 125 characters for optimal display without truncation</p>
-            </li>
-            <li className="flex items-start">
-              <div className="mr-2 text-pink-500">•</div>
-              <p>Place important information at the beginning of your caption</p>
-            </li>
-            <li className="flex items-start">
-              <div className="mr-2 text-pink-500">•</div>
-              <p>Use line breaks to improve readability and visual appeal</p>
-            </li>
-            <li className="flex items-start">
-              <div className="mr-2 text-pink-500">•</div>
-              <p>Include a clear call-to-action to boost engagement</p>
-            </li>
-            <li className="flex items-start">
-              <div className="mr-2 text-pink-500">•</div>
-              <p>For Instagram, place hashtags at the end or in the first comment</p>
-            </li>
-            <li className="flex items-start">
-              <div className="mr-2 text-pink-500">•</div>
-              <p>Use questions to encourage comments and engagement</p>
-            </li>
-            <li className="flex items-start">
-              <div className="mr-2 text-pink-500">•</div>
-              <p>Maintain brand voice consistency across all platforms</p>
-            </li>
+
+        {/* Tips Section */}
+        <div className="bg-blue-50 p-4 rounded-md">
+          <h3 className="text-lg font-medium text-blue-800 mb-2">Caption Writing Tips</h3>
+          <ul className="list-disc pl-5 text-blue-700 space-y-1">
+            <li>Keep your audience in mind when selecting tone and content</li>
+            <li>Start with a hook to grab attention in the first line</li>
+            <li>Include a call-to-action to encourage engagement</li>
+            <li>Use emojis strategically to add personality</li>
+            <li>Research trending hashtags in your niche for better reach</li>
+            <li>Adapt your writing style to each platform's unique culture</li>
+            <li>Test different caption styles to see what resonates with your audience</li>
           </ul>
         </div>
       </div>

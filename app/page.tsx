@@ -38,13 +38,6 @@ const tools = [
     gradient: "from-blue-600 to-indigo-600",
   },
   {
-    id: "keyword-research-tool",
-    name: "Keyword Research Tool",
-    description: "Discover related keywords and search volume estimates for your SEO strategy",
-    icon: Search,
-    gradient: "from-green-500 to-emerald-500",
-  },
-  {
     id: "serp-preview-tool",
     name: "SERP Preview Tool",
     description: "See how your page will appear in Google search results",
@@ -66,13 +59,6 @@ const tools = [
     gradient: "from-blue-500 to-indigo-500",
   },
   {
-    id: "content-calendar-template",
-    name: "Content Calendar Template",
-    description: "Simple planning tool for content schedules",
-    icon: Calendar,
-    gradient: "from-green-500 to-teal-500",
-  },
-  {
     id: "social-media-caption-generator",
     name: "Social Media Caption Generator",
     description: "Create engaging captions for social posts",
@@ -84,7 +70,7 @@ const tools = [
     name: "Email Subject Line Tester",
     description: "Test effectiveness of email subject lines",
     icon: Mail,
-    gradient: "from-blue-500 to-violet-500",
+    gradient: "from-amber-500 to-yellow-500",
   },
   {
     id: "meta-tag-generator",
@@ -109,10 +95,10 @@ const tools = [
   },
   {
     id: "title-description-checker",
-    name: "Title & Description Length Checker",
-    description: "Ensure your meta titles and descriptions are the perfect length",
-    icon: Ruler,
-    gradient: "from-orange-500 to-red-500",
+    name: "Title & Description Checker",
+    description: "Analyze SEO meta content effectiveness and keyword placement",
+    icon: Search,
+    gradient: "from-purple-500 to-indigo-500",
   },
   {
     id: "sitemap-generator",
@@ -128,6 +114,20 @@ const tools = [
     icon: FileCode,
     gradient: "from-teal-500 to-cyan-500",
   },
+  {
+    id: "lorem-ipsum-generator",
+    name: "Lorem Ipsum Generator",
+    description: "Generate placeholder text for your designs and layouts",
+    icon: FileText,
+    gradient: "from-gray-500 to-gray-700",
+  },
+  {
+    id: "url-shortener",
+    name: "URL Shortener",
+    description: "Create shorter, more manageable links for sharing",
+    icon: Link2,
+    gradient: "from-blue-500 to-sky-500",
+  },
 ];
 
 // Tool categories
@@ -137,9 +137,9 @@ const toolCategories = [
     name: "SEO Tools",
     icon: Globe,
     tools: tools.filter(tool => 
-      ["schema-markup-generator", "broken-link-checker", "keyword-research-tool", 
+      ["schema-markup-generator", "broken-link-checker", 
        "serp-preview-tool", "meta-tag-generator", "keyword-density-checker", 
-       "sitemap-generator", "robots-txt-generator"].includes(tool.id)
+       "sitemap-generator", "robots-txt-generator", "title-description-checker", "url-shortener"].includes(tool.id)
     )
   },
   {
@@ -147,8 +147,8 @@ const toolCategories = [
     name: "Content Tools",
     icon: FileText,
     tools: tools.filter(tool => 
-      ["headline-analyzer", "readability-checker", "content-calendar-template", 
-       "word-counter", "title-description-checker"].includes(tool.id)
+      ["headline-analyzer", "readability-checker", 
+       "word-counter", "lorem-ipsum-generator"].includes(tool.id)
     )
   },
   {
@@ -198,12 +198,12 @@ export default function Home() {
     } else {
       const filtered = tools.filter(tool => {
         if (categoryId === "seo") {
-          return ["schema-markup-generator", "broken-link-checker", "keyword-research-tool", 
+          return ["schema-markup-generator", "broken-link-checker", 
                  "serp-preview-tool", "meta-tag-generator", "keyword-density-checker", 
-                 "sitemap-generator", "robots-txt-generator"].includes(tool.id);
+                 "sitemap-generator", "robots-txt-generator", "title-description-checker", "url-shortener"].includes(tool.id);
         } else if (categoryId === "content") {
-          return ["headline-analyzer", "readability-checker", "content-calendar-template", 
-                 "word-counter", "title-description-checker"].includes(tool.id);
+          return ["headline-analyzer", "readability-checker", 
+                 "word-counter", "lorem-ipsum-generator"].includes(tool.id);
         } else if (categoryId === "social") {
           return ["social-media-caption-generator", "email-subject-line-tester"].includes(tool.id);
         }

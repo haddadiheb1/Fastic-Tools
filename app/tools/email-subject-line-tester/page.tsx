@@ -1,502 +1,508 @@
 "use client";
 
+import { Mail, AlertTriangle, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { Mail, AlertCircle, CheckCircle, Copy } from "lucide-react";
 import ToolLayout from "@/app/components/ToolLayout";
 
+interface SubjectLineScore {
+  score: number;
+  openRate: string;
+  spamScore: number;
+  spamWords: string[];
+  length: number;
+  lengthStatus: "good" | "warning" | "bad";
+  suggestions: string[];
+}
+
 export default function EmailSubjectLineTester() {
-  const [subjectLine, setSubjectLine] = useState("");
-  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [subjectLine, setSubjectLine] = useState<string>("");
+  const [subjectLineB, setSubjectLineB] = useState<string>("");
+  const [results, setResults] = useState<SubjectLineScore | null>(null);
+  const [resultsB, setResultsB] = useState<SubjectLineScore | null>(null);
+  const [showComparison, setShowComparison] = useState<boolean>(false);
 
-  type Analysis = {
-    score: number;
-    length: {
-      characters: number;
-      words: number;
-      isOptimal: boolean;
-      message: string;
-    };
-    spam: {
-      score: number;
-      triggers: string[];
-      isClean: boolean;
-    };
-    sentiment: {
-      type: "positive" | "neutral" | "negative";
-      score: number;
-    };
-    urgency: {
-      present: boolean;
-      words: string[];
-    };
-    personalization: {
-      present: boolean;
-      suggestion: string;
-    };
-    emoji: {
-      present: boolean;
-      suggestion: string;
-    };
-    improvements: string[];
-  };
-
-  // Lists for analysis
+  // Common spam trigger words
   const spamTriggerWords = [
-    "free", "guarantee", "no cost", "winner", "won", "congratulations", 
-    "urgent", "act now", "limited time", "offer", "cash", "money", "save",
-    "discount", "special", "exclusive", "incredible", "amazing", "once in a lifetime",
-    "risk-free", "no obligation", "100%", "best price", "cheap", "bargain", "deal",
-    "no risk", "no catch", "no strings attached", "no purchase necessary",
-    "satisfaction guaranteed", "no questions asked", "no hidden costs"
+    "free", "guarantee", "guaranteed", "no risk", "winner", "won", "winning",
+    "congratulations", "selected", "cash", "prize", "urgent", "act now",
+    "limited time", "offer", "special", "discount", "save", "best price",
+    "100%", "buy", "clearance", "deal", "direct", "fantastic", "incredible",
+    "lowest price", "money", "now", "order", "promise", "purchase", "risk-free",
+    "satisfaction", "success", "unlimited", "what are you waiting for", "while supplies last",
+    "call now", "click here", "click below", "do it today", "order now", "apply now",
+    "buy direct", "cancel", "copy", "earn", "fast cash", "for free", "hidden",
+    "investment", "no catch", "no fees", "no obligation", "no purchase necessary",
+    "no strings attached", "opportunity", "passwords", "rates", "refinance",
+    "removal", "reverses", "sample", "satisfaction", "supplies", "take action",
+    "trial", "unlimited", "win", "you have been selected"
   ];
 
-  const urgencyWords = [
-    "urgent", "limited time", "deadline", "now", "today", "tonight", "hurry",
-    "quick", "fast", "instant", "immediately", "expires", "last chance", "final",
-    "ending soon", "don't miss", "act now", "time sensitive", "running out"
-  ];
-
-  const positiveWords = [
-    "amazing", "awesome", "beautiful", "best", "better", "boost", "brilliant",
-    "celebrate", "delight", "easy", "effective", "efficient", "enjoy", "excellent",
-    "exceptional", "exciting", "exclusive", "extraordinary", "fantastic", "free",
-    "fun", "gain", "great", "happy", "helpful", "improve", "incredible", "innovative",
-    "inspiring", "love", "perfect", "powerful", "premium", "remarkable", "simple",
-    "special", "stunning", "successful", "superb", "terrific", "ultimate", "unique",
-    "valuable", "wonderful"
-  ];
-
-  const negativeWords = [
-    "afraid", "bad", "danger", "difficult", "disappointed", "disaster", "fail",
-    "fear", "hate", "horrible", "issue", "kill", "lose", "mistake", "negative",
-    "never", "no", "not", "problem", "regret", "risk", "sad", "scared", "sorry",
-    "stop", "terrible", "trouble", "unfortunate", "unhappy", "urgent", "warning",
-    "worry", "worst"
-  ];
-
-  const analyzeSubjectLine = () => {
-    if (!subjectLine.trim()) return;
-
-    const words = subjectLine.toLowerCase().split(/\s+/);
-    const characters = subjectLine.length;
-
-    // Length analysis
-    const lengthAnalysis = {
-      characters,
-      words: words.length,
-      isOptimal: characters >= 30 && characters <= 60,
-      message: characters < 30 
-        ? "Subject line is too short. Aim for 30-60 characters." 
-        : characters > 60 
-          ? "Subject line is too long. Aim for 30-60 characters." 
-          : "Subject line length is optimal."
-    };
-
-    // Spam analysis
-    const spamTriggers = words.filter(word => 
-      spamTriggerWords.some(trigger => 
-        word.includes(trigger.toLowerCase())
+  // Analyze subject line
+  const analyzeSubjectLine = (subject: string): SubjectLineScore => {
+    // Check length
+    const length = subject.length;
+    let lengthStatus: "good" | "warning" | "bad" = "good";
+    
+    if (length < 20) {
+      lengthStatus = "warning";
+    } else if (length > 60) {
+      lengthStatus = "bad";
+    }
+    
+    // Check for spam words
+    const words = subject.toLowerCase().split(/\s+/);
+    const spamWords = words.filter(word => 
+      spamTriggerWords.some(spamWord => 
+        spamWord.includes(" ") 
+          ? subject.toLowerCase().includes(spamWord) 
+          : word === spamWord
       )
     );
     
-    const spamScore = Math.min(10, spamTriggers.length * 2);
+    // Calculate spam score (0-100)
+    const spamScore = Math.min(100, Math.round((spamWords.length / words.length) * 100) + (spamWords.length * 10));
     
-    const spamAnalysis = {
-      score: spamScore,
-      triggers: spamTriggers,
-      isClean: spamScore < 3
+    // Calculate overall score (0-100)
+    let score = 100;
+    
+    // Deduct for spam words
+    score -= spamScore * 0.5;
+    
+    // Deduct for length issues
+    if (lengthStatus === "warning") {
+      score -= 10;
+    } else if (lengthStatus === "bad") {
+      score -= 20;
+    }
+    
+    // Deduct for ALL CAPS
+    if (subject === subject.toUpperCase() && subject.length > 10) {
+      score -= 15;
+    }
+    
+    // Deduct for excessive punctuation
+    const exclamationCount = (subject.match(/!/g) || []).length;
+    const questionCount = (subject.match(/\?/g) || []).length;
+    
+    if (exclamationCount > 1) {
+      score -= exclamationCount * 5;
+    }
+    
+    if (questionCount > 1) {
+      score -= questionCount * 3;
+    }
+    
+    // Ensure score is between 0-100
+    score = Math.max(0, Math.min(100, Math.round(score)));
+    
+    // Estimate open rate based on score
+    let openRate: string;
+    if (score >= 80) {
+      openRate = `${20 + Math.round(score / 5)}%`;
+    } else if (score >= 60) {
+      openRate = `${15 + Math.round(score / 5)}%`;
+    } else if (score >= 40) {
+      openRate = `${10 + Math.round(score / 5)}%`;
+    } else {
+      openRate = `${5 + Math.round(score / 10)}%`;
+    }
+    
+    // Generate suggestions
+    const suggestions: string[] = [];
+    
+    if (spamWords.length > 0) {
+      suggestions.push(`Consider removing spam trigger words: ${spamWords.join(", ")}`);
+    }
+    
+    if (lengthStatus === "warning" && length < 20) {
+      suggestions.push("Subject line is too short. Aim for 30-50 characters for optimal open rates.");
+    } else if (lengthStatus === "bad" && length > 60) {
+      suggestions.push("Subject line is too long. Keep it under 60 characters to prevent truncation in email clients.");
+    }
+    
+    if (subject === subject.toUpperCase() && subject.length > 10) {
+      suggestions.push("Avoid using ALL CAPS as it may trigger spam filters and appears like shouting.");
+    }
+    
+    if (exclamationCount > 1) {
+      suggestions.push("Reduce the number of exclamation marks to avoid triggering spam filters.");
+    }
+    
+    if (!subject.match(/[0-9]/)) {
+      suggestions.push("Consider adding a number to increase open rates (e.g., '5 ways to...' or '3 tips for...').");
+    }
+    
+    if (!subject.toLowerCase().includes("you") && !subject.toLowerCase().includes("your")) {
+      suggestions.push("Add personalization by using words like 'you' or 'your' to increase engagement.");
+    }
+    
+    return {
+      score,
+      openRate,
+      spamScore,
+      spamWords,
+      length,
+      lengthStatus,
+      suggestions
     };
-
-    // Sentiment analysis
-    const positiveCount = words.filter(word => 
-      positiveWords.some(positive => word.includes(positive.toLowerCase()))
-    ).length;
-    
-    const negativeCount = words.filter(word => 
-      negativeWords.some(negative => word.includes(negative.toLowerCase()))
-    ).length;
-    
-    const sentimentScore = ((positiveCount - negativeCount) / words.length) * 10;
-    
-    const sentimentAnalysis = {
-      type: sentimentScore > 1 ? "positive" as const : sentimentScore < -1 ? "negative" as const : "neutral" as const,
-      score: sentimentScore
-    };
-
-    // Urgency analysis
-    const urgencyWordsFound = words.filter(word => 
-      urgencyWords.some(urgency => word.includes(urgency.toLowerCase()))
-    );
-    
-    const urgencyAnalysis = {
-      present: urgencyWordsFound.length > 0,
-      words: urgencyWordsFound
-    };
-
-    // Personalization analysis
-    const hasPersonalization = subjectLine.includes("[name]") || 
-                              subjectLine.includes("[company]") ||
-                              subjectLine.includes("you") ||
-                              subjectLine.includes("your");
-    
-    const personalizationAnalysis = {
-      present: hasPersonalization,
-      suggestion: hasPersonalization ? "" : "Consider adding personalization like 'you', 'your', or '[name]'."
-    };
-
-    // Emoji analysis
-    const hasEmoji = /[\p{Emoji}]/u.test(subjectLine);
-    
-    const emojiAnalysis = {
-      present: hasEmoji,
-      suggestion: hasEmoji ? "" : "Consider adding an emoji to increase open rates."
-    };
-
-    // Improvement suggestions
-    const improvements: string[] = [];
-    
-    if (!lengthAnalysis.isOptimal) {
-      improvements.push(lengthAnalysis.message);
-    }
-    
-    if (!spamAnalysis.isClean) {
-      improvements.push("Reduce spam trigger words to improve deliverability.");
-    }
-    
-    if (sentimentAnalysis.type === "negative") {
-      improvements.push("Consider using more positive language in your subject line.");
-    } else if (sentimentAnalysis.type === "neutral") {
-      improvements.push("Add more emotional words to create stronger engagement.");
-    }
-    
-    if (!urgencyAnalysis.present) {
-      improvements.push("Add urgency to encourage immediate opens.");
-    }
-    
-    if (!personalizationAnalysis.present) {
-      improvements.push(personalizationAnalysis.suggestion);
-    }
-    
-    if (!emojiAnalysis.present) {
-      improvements.push(emojiAnalysis.suggestion);
-    }
-    
-    if (words.length < 3) {
-      improvements.push("Subject line is too brief. Add more descriptive words.");
-    }
-    
-    if (subjectLine === subjectLine.toUpperCase()) {
-      improvements.push("Avoid using ALL CAPS as it may trigger spam filters.");
-    }
-    
-    if (subjectLine.includes("!") && subjectLine.split("!").length > 2) {
-      improvements.push("Limit the use of exclamation marks to avoid spam filters.");
-    }
-
-    // Calculate overall score
-    const lengthScore = lengthAnalysis.isOptimal ? 10 : 5;
-    const spamCleanScore = spamAnalysis.isClean ? 10 : 5 - spamAnalysis.score / 2;
-    const sentimentBonus = sentimentAnalysis.type === "positive" ? 10 : sentimentAnalysis.type === "neutral" ? 7 : 4;
-    const urgencyBonus = urgencyAnalysis.present ? 10 : 5;
-    const personalizationBonus = personalizationAnalysis.present ? 10 : 5;
-    const emojiBonus = emojiAnalysis.present ? 10 : 7;
-    
-    const totalScore = Math.round(
-      (lengthScore + spamCleanScore + sentimentBonus + urgencyBonus + personalizationBonus + emojiBonus) / 6
-    );
-
-    setAnalysis({
-      score: totalScore,
-      length: lengthAnalysis,
-      spam: spamAnalysis,
-      sentiment: sentimentAnalysis,
-      urgency: urgencyAnalysis,
-      personalization: personalizationAnalysis,
-      emoji: emojiAnalysis,
-      improvements
-    });
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
+  // Test subject line
+  const testSubjectLine = () => {
+    if (!subjectLine.trim()) return;
+    
+    const results = analyzeSubjectLine(subjectLine);
+    setResults(results);
+    
+    if (showComparison && subjectLineB.trim()) {
+      const resultsB = analyzeSubjectLine(subjectLineB);
+      setResultsB(resultsB);
+    } else {
+      setResultsB(null);
+    }
   };
 
-  const getScoreColor = (score: number) => {
-    if (score >= 8) return "text-green-500";
-    if (score >= 6) return "text-yellow-500";
-    return "text-red-500";
+  // Toggle A/B testing
+  const toggleComparison = () => {
+    setShowComparison(!showComparison);
+    if (!showComparison) {
+      setSubjectLineB("");
+      setResultsB(null);
+    }
+  };
+
+  // Generate alternative subject line
+  const generateAlternative = () => {
+    if (!subjectLine.trim()) return;
+    
+    // Simple transformations for demo purposes
+    const transformations = [
+      (s: string) => `How to ${s.toLowerCase()}`,
+      (s: string) => `${s} - 5 Things You Need to Know`,
+      (s: string) => `The Secret to ${s}`,
+      (s: string) => `[Guide] ${s}`,
+      (s: string) => `${s}? Here's What We Found`,
+      (s: string) => `${s.split(" ").slice(0, 3).join(" ")}... (See Inside)`,
+      (s: string) => `Quick Question About ${s}`,
+      (s: string) => `${s} Made Simple`,
+      (s: string) => `${s} - Limited Time Opportunity`,
+      (s: string) => `${s} (and Why It Matters)`
+    ];
+    
+    // Pick a random transformation
+    const transform = transformations[Math.floor(Math.random() * transformations.length)];
+    const alternative = transform(subjectLine);
+    
+    setSubjectLineB(alternative);
+    setShowComparison(true);
+    
+    // Analyze both subject lines
+    setResults(analyzeSubjectLine(subjectLine));
+    setResultsB(analyzeSubjectLine(alternative));
   };
 
   return (
     <ToolLayout
       title="Email Subject Line Tester"
-      description="Test effectiveness of email subject lines"
+      description="Test and optimize your email subject lines for better open rates"
       icon={Mail}
-      gradient="from-blue-500 to-violet-500"
+      gradient="from-amber-500 to-yellow-500"
     >
       <div className="space-y-6">
-        <div className="bg-white rounded-lg shadow-md p-6">
-          <h2 className="text-xl font-semibold mb-4">Test Your Email Subject Line</h2>
-          
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Enter your email subject line
-              </label>
-              <input
-                type="text"
-                value={subjectLine}
-                onChange={(e) => setSubjectLine(e.target.value)}
-                placeholder="e.g., Limited time offer: 25% off your next purchase"
-                className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-              />
-              <p className="mt-1 text-sm text-gray-500">
-                {subjectLine.length} characters | {subjectLine.split(/\s+/).filter(Boolean).length} words
-              </p>
-            </div>
-            
-            <div>
-              <button
-                onClick={analyzeSubjectLine}
-                disabled={!subjectLine.trim()}
-                className="w-full flex justify-center items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-blue-300"
-              >
-                Analyze Subject Line
-              </button>
-            </div>
-          </div>
+        {/* Subject Line Input */}
+        <div>
+          <label htmlFor="subject-line" className="block text-sm font-medium text-gray-700 mb-1">
+            Enter your email subject line
+          </label>
+          <input
+            type="text"
+            id="subject-line"
+            className="block w-full rounded-md border border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2"
+            placeholder="e.g., Last chance to register for our webinar"
+            value={subjectLine}
+            onChange={(e) => setSubjectLine(e.target.value)}
+          />
+          <p className="mt-1 text-sm text-gray-500">
+            {subjectLine.length} characters
+          </p>
         </div>
-        
-        {analysis && (
-          <div className="bg-white rounded-lg shadow-md p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-semibold">Analysis Results</h2>
-              <div className="flex items-center">
-                <span className="text-sm text-gray-500 mr-2">Overall Score:</span>
-                <span className={`text-2xl font-bold ${getScoreColor(analysis.score)}`}>
-                  {analysis.score}/10
-                </span>
-              </div>
-            </div>
+
+        {/* A/B Testing Option */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <input
+              id="ab-testing"
+              type="checkbox"
+              className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+              checked={showComparison}
+              onChange={toggleComparison}
+            />
+            <label htmlFor="ab-testing" className="ml-2 block text-sm font-medium text-gray-700">
+              Enable A/B Testing
+            </label>
+          </div>
+          
+          <button
+            onClick={generateAlternative}
+            disabled={!subjectLine.trim()}
+            className="inline-flex items-center px-3 py-1 border border-transparent text-sm font-medium rounded-md text-blue-700 bg-blue-100 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-400"
+          >
+            <RefreshCw className="mr-1 h-4 w-4" />
+            Generate Alternative
+          </button>
+        </div>
+
+        {/* Second Subject Line (for A/B testing) */}
+        {showComparison && (
+          <div>
+            <label htmlFor="subject-line-b" className="block text-sm font-medium text-gray-700 mb-1">
+              Alternative subject line
+            </label>
+            <input
+              type="text"
+              id="subject-line-b"
+              className="block w-full rounded-md border border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2"
+              placeholder="e.g., Don't miss out: Webinar registration closing soon"
+              value={subjectLineB}
+              onChange={(e) => setSubjectLineB(e.target.value)}
+            />
+            <p className="mt-1 text-sm text-gray-500">
+              {subjectLineB.length} characters
+            </p>
+          </div>
+        )}
+
+        {/* Test Button */}
+        <div className="flex justify-center">
+          <button
+            onClick={testSubjectLine}
+            disabled={!subjectLine.trim() || (showComparison && !subjectLineB.trim())}
+            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-blue-300"
+          >
+            Test Subject Line{showComparison ? "s" : ""}
+          </button>
+        </div>
+
+        {/* Results Section */}
+        {results && (
+          <div className="space-y-6">
+            <h3 className="text-lg font-medium text-gray-900">Analysis Results</h3>
             
-            <div className="space-y-6">
-              {/* Length Analysis */}
-              <div className="border-b pb-4">
-                <h3 className="text-lg font-medium mb-2">Length</h3>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-gray-600">
-                      {analysis.length.characters} characters | {analysis.length.words} words
-                    </p>
-                    <p className="text-sm mt-1">
-                      {analysis.length.isOptimal ? (
-                        <span className="text-green-500 flex items-center">
-                          <CheckCircle className="h-4 w-4 mr-1" />
-                          Optimal length (30-60 characters)
+            <div className={`grid ${showComparison && resultsB ? "grid-cols-1 md:grid-cols-2 gap-6" : ""}`}>
+              {/* Version A Results */}
+              <div className="bg-white shadow overflow-hidden sm:rounded-lg">
+                <div className="px-4 py-5 sm:px-6 bg-gray-50">
+                  <h3 className="text-lg leading-6 font-medium text-gray-900">
+                    {showComparison ? "Version A" : "Subject Line Analysis"}
+                  </h3>
+                  <p className="mt-1 max-w-2xl text-sm text-gray-500 truncate">
+                    {subjectLine}
+                  </p>
+                </div>
+                <div className="border-t border-gray-200 px-4 py-5 sm:p-0">
+                  <dl className="sm:divide-y sm:divide-gray-200">
+                    <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                      <dt className="text-sm font-medium text-gray-500">Overall Score</dt>
+                      <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
+                        <div className="flex items-center">
+                          <span className="text-2xl font-bold mr-2">{results.score}</span>
+                          <div className="w-full bg-gray-200 rounded-full h-2.5">
+                            <div 
+                              className={`h-2.5 rounded-full ${
+                                results.score >= 80 ? "bg-green-600" : 
+                                results.score >= 60 ? "bg-yellow-400" : 
+                                results.score >= 40 ? "bg-orange-500" : "bg-red-600"
+                              }`} 
+                              style={{ width: `${results.score}%` }}
+                            ></div>
+                          </div>
+                        </div>
+                      </dd>
+                    </div>
+                    <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                      <dt className="text-sm font-medium text-gray-500">Estimated Open Rate</dt>
+                      <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
+                        {results.openRate}
+                      </dd>
+                    </div>
+                    <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                      <dt className="text-sm font-medium text-gray-500">Spam Score</dt>
+                      <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
+                        <div className="flex items-center">
+                          <span className={`mr-2 ${results.spamScore > 30 ? "text-red-600 font-bold" : "text-gray-900"}`}>
+                            {results.spamScore}%
+                          </span>
+                          {results.spamScore > 30 && (
+                            <AlertTriangle className="h-5 w-5 text-red-600" />
+                          )}
+                        </div>
+                        {results.spamWords.length > 0 && (
+                          <div className="mt-1">
+                            <span className="text-xs text-red-600">
+                              Potential spam triggers: {results.spamWords.join(", ")}
+                            </span>
+                          </div>
+                        )}
+                      </dd>
+                    </div>
+                    <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                      <dt className="text-sm font-medium text-gray-500">Length</dt>
+                      <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
+                        <span className={`
+                          ${results.lengthStatus === "good" ? "text-green-600" : 
+                            results.lengthStatus === "warning" ? "text-yellow-600" : "text-red-600"}
+                        `}>
+                          {results.length} characters ({
+                            results.lengthStatus === "good" ? "Optimal" : 
+                            results.lengthStatus === "warning" ? "Could be improved" : "Too long"
+                          })
                         </span>
-                      ) : (
-                        <span className="text-yellow-500 flex items-center">
-                          <AlertCircle className="h-4 w-4 mr-1" />
-                          {analysis.length.message}
-                        </span>
-                      )}
+                      </dd>
+                    </div>
+                    <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                      <dt className="text-sm font-medium text-gray-500">Suggestions</dt>
+                      <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
+                        {results.suggestions.length > 0 ? (
+                          <ul className="list-disc pl-5 space-y-1">
+                            {results.suggestions.map((suggestion, index) => (
+                              <li key={index}>{suggestion}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p>No specific suggestions. Your subject line looks good!</p>
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+              
+              {/* Version B Results */}
+              {showComparison && resultsB && (
+                <div className="bg-white shadow overflow-hidden sm:rounded-lg">
+                  <div className="px-4 py-5 sm:px-6 bg-gray-50">
+                    <h3 className="text-lg leading-6 font-medium text-gray-900">
+                      Version B
+                    </h3>
+                    <p className="mt-1 max-w-2xl text-sm text-gray-500 truncate">
+                      {subjectLineB}
                     </p>
                   </div>
-                </div>
-              </div>
-              
-              {/* Spam Analysis */}
-              <div className="border-b pb-4">
-                <h3 className="text-lg font-medium mb-2">Spam Check</h3>
-                <div>
-                  {analysis.spam.isClean ? (
-                    <p className="text-sm text-green-500 flex items-center">
-                      <CheckCircle className="h-4 w-4 mr-1" />
-                      Low spam risk
-                    </p>
-                  ) : (
-                    <p className="text-sm text-yellow-500 flex items-center">
-                      <AlertCircle className="h-4 w-4 mr-1" />
-                      Potential spam triggers detected
-                    </p>
-                  )}
-                  
-                  {analysis.spam.triggers.length > 0 && (
-                    <div className="mt-2">
-                      <p className="text-sm text-gray-600">Potential triggers:</p>
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {analysis.spam.triggers.map((trigger, index) => (
-                          <span 
-                            key={index}
-                            className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800"
-                          >
-                            {trigger}
-                          </span>
-                        ))}
+                  <div className="border-t border-gray-200 px-4 py-5 sm:p-0">
+                    <dl className="sm:divide-y sm:divide-gray-200">
+                      <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt className="text-sm font-medium text-gray-500">Overall Score</dt>
+                        <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
+                          <div className="flex items-center">
+                            <span className="text-2xl font-bold mr-2">{resultsB.score}</span>
+                            <div className="w-full bg-gray-200 rounded-full h-2.5">
+                              <div 
+                                className={`h-2.5 rounded-full ${
+                                  resultsB.score >= 80 ? "bg-green-600" : 
+                                  resultsB.score >= 60 ? "bg-yellow-400" : 
+                                  resultsB.score >= 40 ? "bg-orange-500" : "bg-red-600"
+                                }`} 
+                                style={{ width: `${resultsB.score}%` }}
+                              ></div>
+                            </div>
+                          </div>
+                        </dd>
                       </div>
-                    </div>
-                  )}
+                      <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt className="text-sm font-medium text-gray-500">Estimated Open Rate</dt>
+                        <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
+                          {resultsB.openRate}
+                        </dd>
+                      </div>
+                      <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt className="text-sm font-medium text-gray-500">Spam Score</dt>
+                        <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
+                          <div className="flex items-center">
+                            <span className={`mr-2 ${resultsB.spamScore > 30 ? "text-red-600 font-bold" : "text-gray-900"}`}>
+                              {resultsB.spamScore}%
+                            </span>
+                            {resultsB.spamScore > 30 && (
+                              <AlertTriangle className="h-5 w-5 text-red-600" />
+                            )}
+                          </div>
+                          {resultsB.spamWords.length > 0 && (
+                            <div className="mt-1">
+                              <span className="text-xs text-red-600">
+                                Potential spam triggers: {resultsB.spamWords.join(", ")}
+                              </span>
+                            </div>
+                          )}
+                        </dd>
+                      </div>
+                      <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt className="text-sm font-medium text-gray-500">Length</dt>
+                        <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
+                          <span className={`
+                            ${resultsB.lengthStatus === "good" ? "text-green-600" : 
+                              resultsB.lengthStatus === "warning" ? "text-yellow-600" : "text-red-600"}
+                          `}>
+                            {resultsB.length} characters ({
+                              resultsB.lengthStatus === "good" ? "Optimal" : 
+                              resultsB.lengthStatus === "warning" ? "Could be improved" : "Too long"
+                            })
+                          </span>
+                        </dd>
+                      </div>
+                      <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt className="text-sm font-medium text-gray-500">Suggestions</dt>
+                        <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
+                          {resultsB.suggestions.length > 0 ? (
+                            <ul className="list-disc pl-5 space-y-1">
+                              {resultsB.suggestions.map((suggestion, index) => (
+                                <li key={index}>{suggestion}</li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p>No specific suggestions. Your subject line looks good!</p>
+                          )}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
                 </div>
-              </div>
-              
-              {/* Sentiment Analysis */}
-              <div className="border-b pb-4">
-                <h3 className="text-lg font-medium mb-2">Sentiment</h3>
-                <div>
-                  <p className="text-sm">
-                    {analysis.sentiment.type === "positive" ? (
-                      <span className="text-green-500 flex items-center">
-                        <CheckCircle className="h-4 w-4 mr-1" />
-                        Positive tone (good for engagement)
-                      </span>
-                    ) : analysis.sentiment.type === "neutral" ? (
-                      <span className="text-yellow-500 flex items-center">
-                        <AlertCircle className="h-4 w-4 mr-1" />
-                        Neutral tone (consider adding emotional words)
-                      </span>
-                    ) : (
-                      <span className="text-red-500 flex items-center">
-                        <AlertCircle className="h-4 w-4 mr-1" />
-                        Negative tone (may reduce open rates)
-                      </span>
-                    )}
+              )}
+            </div>
+            
+            {/* Comparison Summary */}
+            {showComparison && resultsB && (
+              <div className="bg-blue-50 p-4 rounded-md">
+                <h3 className="text-lg font-medium text-blue-800 mb-2">A/B Test Comparison</h3>
+                <div className="space-y-2">
+                  <p className="text-blue-700">
+                    <strong>Winner: {results.score > resultsB.score ? "Version A" : results.score < resultsB.score ? "Version B" : "Tie"}</strong>
+                  </p>
+                  <p className="text-blue-700">
+                    Version A score: {results.score} (Est. open rate: {results.openRate})
+                  </p>
+                  <p className="text-blue-700">
+                    Version B score: {resultsB.score} (Est. open rate: {resultsB.openRate})
+                  </p>
+                  <p className="text-blue-700">
+                    Difference: {Math.abs(results.score - resultsB.score)} points
                   </p>
                 </div>
               </div>
-              
-              {/* Urgency Analysis */}
-              <div className="border-b pb-4">
-                <h3 className="text-lg font-medium mb-2">Urgency</h3>
-                <div>
-                  {analysis.urgency.present ? (
-                    <p className="text-sm text-green-500 flex items-center">
-                      <CheckCircle className="h-4 w-4 mr-1" />
-                      Contains urgency (encourages immediate action)
-                    </p>
-                  ) : (
-                    <p className="text-sm text-yellow-500 flex items-center">
-                      <AlertCircle className="h-4 w-4 mr-1" />
-                      No urgency detected (may not prompt immediate opens)
-                    </p>
-                  )}
-                  
-                  {analysis.urgency.words.length > 0 && (
-                    <div className="mt-2">
-                      <p className="text-sm text-gray-600">Urgency words used:</p>
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {analysis.urgency.words.map((word, index) => (
-                          <span 
-                            key={index}
-                            className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800"
-                          >
-                            {word}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-              
-              {/* Personalization Analysis */}
-              <div className="border-b pb-4">
-                <h3 className="text-lg font-medium mb-2">Personalization</h3>
-                <div>
-                  {analysis.personalization.present ? (
-                    <p className="text-sm text-green-500 flex items-center">
-                      <CheckCircle className="h-4 w-4 mr-1" />
-                      Contains personalization (increases relevance)
-                    </p>
-                  ) : (
-                    <p className="text-sm text-yellow-500 flex items-center">
-                      <AlertCircle className="h-4 w-4 mr-1" />
-                      No personalization detected
-                    </p>
-                  )}
-                </div>
-              </div>
-              
-              {/* Emoji Analysis */}
-              <div className="border-b pb-4">
-                <h3 className="text-lg font-medium mb-2">Emoji Usage</h3>
-                <div>
-                  {analysis.emoji.present ? (
-                    <p className="text-sm text-green-500 flex items-center">
-                      <CheckCircle className="h-4 w-4 mr-1" />
-                      Contains emoji (can increase open rates)
-                    </p>
-                  ) : (
-                    <p className="text-sm text-yellow-500 flex items-center">
-                      <AlertCircle className="h-4 w-4 mr-1" />
-                      No emoji detected
-                    </p>
-                  )}
-                </div>
-              </div>
-              
-              {/* Improvement Suggestions */}
-              {analysis.improvements.length > 0 && (
-                <div>
-                  <h3 className="text-lg font-medium mb-2">Suggestions for Improvement</h3>
-                  <ul className="space-y-2">
-                    {analysis.improvements.map((improvement, index) => (
-                      <li key={index} className="flex items-start">
-                        <div className="mr-2 text-blue-500">•</div>
-                        <p className="text-sm text-gray-700">{improvement}</p>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              
-              <div className="pt-2">
-                <button
-                  onClick={() => copyToClipboard(subjectLine)}
-                  className="flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-                >
-                  <Copy className="mr-2 h-4 w-4" />
-                  Copy Subject Line
-                </button>
-              </div>
-            </div>
+            )}
           </div>
         )}
-        
-        <div className="bg-white rounded-lg shadow-md p-6">
-          <h2 className="text-xl font-semibold mb-4">Email Subject Line Best Practices</h2>
-          <ul className="space-y-2 text-sm text-gray-700">
-            <li className="flex items-start">
-              <div className="mr-2 text-blue-500">•</div>
-              <p>Keep subject lines between 30-60 characters for optimal display on most devices</p>
-            </li>
-            <li className="flex items-start">
-              <div className="mr-2 text-blue-500">•</div>
-              <p>Avoid spam trigger words like "free," "guarantee," or excessive punctuation</p>
-            </li>
-            <li className="flex items-start">
-              <div className="mr-2 text-blue-500">•</div>
-              <p>Create a sense of urgency to encourage immediate opens</p>
-            </li>
-            <li className="flex items-start">
-              <div className="mr-2 text-blue-500">•</div>
-              <p>Use personalization when possible (recipient's name, company, or "you/your")</p>
-            </li>
-            <li className="flex items-start">
-              <div className="mr-2 text-blue-500">•</div>
-              <p>Include an emoji to increase visibility in crowded inboxes (but limit to 1-2)</p>
-            </li>
-            <li className="flex items-start">
-              <div className="mr-2 text-blue-500">•</div>
-              <p>Ask questions to engage curiosity and encourage opens</p>
-            </li>
-            <li className="flex items-start">
-              <div className="mr-2 text-blue-500">•</div>
-              <p>Use numbers when relevant (e.g., "5 Ways to..." or "Increase Sales by 30%")</p>
-            </li>
-            <li className="flex items-start">
-              <div className="mr-2 text-blue-500">•</div>
-              <p>A/B test different subject lines with small segments before sending to your full list</p>
-            </li>
+
+        {/* Tips Section */}
+        <div className="bg-blue-50 p-4 rounded-md">
+          <h3 className="text-lg font-medium text-blue-800 mb-2">Email Subject Line Best Practices</h3>
+          <ul className="list-disc pl-5 text-blue-700 space-y-1">
+            <li>Keep subject lines between 30-50 characters for optimal open rates</li>
+            <li>Use personalization when possible (recipient's name, location, etc.)</li>
+            <li>Create a sense of urgency without using spam trigger words</li>
+            <li>Include numbers when relevant (e.g., "5 Ways to Improve...")</li>
+            <li>Ask questions to engage curiosity</li>
+            <li>Avoid ALL CAPS and excessive punctuation (!!!, ???)</li>
+            <li>Test different subject lines with A/B testing</li>
+            <li>Be clear and specific rather than vague or clickbaity</li>
           </ul>
         </div>
       </div>

@@ -1,178 +1,129 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { FileText, AlertCircle, CheckCircle, Info } from "lucide-react";
+import { FileText } from "lucide-react";
 import ToolLayout from "@/app/components/ToolLayout";
+import { useState, useEffect } from "react";
 
 export default function HeadlineAnalyzer() {
   const [headline, setHeadline] = useState("");
-  const [score, setScore] = useState(0);
-  const [feedback, setFeedback] = useState<string[]>([]);
-  const [emotionalWords, setEmotionalWords] = useState(0);
-  const [powerWords, setPowerWords] = useState(0);
-  const [commonWords, setCommonWords] = useState(0);
-  const [uncommonWords, setUncommonWords] = useState(0);
-  const [wordCount, setWordCount] = useState(0);
-  const [characterCount, setCharacterCount] = useState(0);
+  const [analysis, setAnalysis] = useState({
+    score: 0,
+    wordCount: 0,
+    characterCount: 0,
+    emotionalWords: 0,
+    powerWords: 0,
+    commonWords: 0,
+    sentiment: "neutral",
+  });
 
-  // Lists of words for analysis
+  // Sample emotional words for demo purposes
   const emotionalWordsList = [
-    "amazing", "awesome", "beautiful", "brilliant", "celebrate", "delight", "easy", "effortless",
-    "exciting", "extraordinary", "free", "fun", "happy", "incredible", "love", "perfect", "remarkable",
-    "sensational", "stunning", "successful", "triumph", "ultimate", "wonderful", "worst", "best",
-    "terrible", "horrific", "scary", "afraid", "fear", "hate", "angry", "sad", "joy", "pleasure"
+    "amazing", "awesome", "beautiful", "best", "breathtaking", "brilliant", "celebrate", 
+    "delight", "easy", "essential", "extraordinary", "free", "incredible", "inspiring", 
+    "love", "perfect", "remarkable", "stunning", "successful", "ultimate"
   ];
 
+  // Sample power words for demo purposes
   const powerWordsList = [
-    "instantly", "secret", "proven", "guaranteed", "powerful", "ultimate", "essential", "exclusive",
-    "limited", "unique", "breakthrough", "revolutionary", "innovative", "discover", "unlock", "revealed",
-    "shocking", "surprising", "remarkable", "extraordinary", "incredible", "unbelievable", "absolute",
-    "immediately", "urgent", "critical", "vital", "crucial", "important", "necessary"
+    "instantly", "proven", "secret", "guaranteed", "powerful", "exclusive", "limited", 
+    "discover", "unlock", "revealed", "breakthrough", "revolutionary", "innovative", 
+    "essential", "critical", "crucial", "vital", "urgent", "now", "today"
   ];
 
+  // Common words to avoid
   const commonWordsList = [
-    "the", "be", "to", "of", "and", "a", "in", "that", "have", "I", "it", "for", "not", "on", "with",
-    "he", "as", "you", "do", "at", "this", "but", "his", "by", "from", "they", "we", "say", "her", "she"
+    "a", "an", "the", "and", "or", "but", "so", "because", "as", "than", 
+    "then", "that", "this", "these", "those", "it", "they", "we", "you", "I"
   ];
 
   useEffect(() => {
-    if (headline.trim() === "") {
-      setScore(0);
-      setFeedback([]);
-      setEmotionalWords(0);
-      setPowerWords(0);
-      setCommonWords(0);
-      setUncommonWords(0);
-      setWordCount(0);
-      setCharacterCount(0);
+    if (!headline.trim()) {
+      setAnalysis({
+        score: 0,
+        wordCount: 0,
+        characterCount: 0,
+        emotionalWords: 0,
+        powerWords: 0,
+        commonWords: 0,
+        sentiment: "neutral",
+      });
       return;
     }
 
-    analyzeHeadline(headline);
+    const words = headline.toLowerCase().match(/\b(\w+)\b/g) || [];
+    const wordCount = words.length;
+    const characterCount = headline.length;
+    
+    const emotionalWords = words.filter(word => emotionalWordsList.includes(word)).length;
+    const powerWords = words.filter(word => powerWordsList.includes(word)).length;
+    const commonWords = words.filter(word => commonWordsList.includes(word)).length;
+    
+    // Calculate score based on various factors
+    let score = 0;
+    
+    // Word count factor (6-10 words is optimal)
+    if (wordCount >= 6 && wordCount <= 10) {
+      score += 25;
+    } else if (wordCount > 10 && wordCount <= 15) {
+      score += 15;
+    } else if (wordCount > 15) {
+      score += 10;
+    } else {
+      score += 5;
+    }
+    
+    // Character count factor (30-65 characters is optimal)
+    if (characterCount >= 30 && characterCount <= 65) {
+      score += 25;
+    } else if (characterCount > 65 && characterCount <= 80) {
+      score += 15;
+    } else if (characterCount > 80) {
+      score += 5;
+    } else {
+      score += 10;
+    }
+    
+    // Emotional and power words factor
+    score += emotionalWords * 10;
+    score += powerWords * 10;
+    
+    // Common words penalty
+    score -= commonWords * 5;
+    
+    // Cap the score at 100
+    score = Math.min(100, Math.max(0, score));
+    
+    // Determine sentiment
+    let sentiment = "neutral";
+    if (score >= 80) {
+      sentiment = "very positive";
+    } else if (score >= 60) {
+      sentiment = "positive";
+    } else if (score >= 40) {
+      sentiment = "neutral";
+    } else if (score >= 20) {
+      sentiment = "negative";
+    } else {
+      sentiment = "very negative";
+    }
+    
+    setAnalysis({
+      score,
+      wordCount,
+      characterCount,
+      emotionalWords,
+      powerWords,
+      commonWords,
+      sentiment,
+    });
   }, [headline]);
 
-  const analyzeHeadline = (text: string) => {
-    // Count words and characters
-    const words = text.trim().split(/\s+/);
-    const wordCount = words.length;
-    const characterCount = text.length;
-    
-    setWordCount(wordCount);
-    setCharacterCount(characterCount);
-
-    // Count emotional words
-    const emotionalCount = words.filter(word => 
-      emotionalWordsList.includes(word.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g, ""))
-    ).length;
-    setEmotionalWords(emotionalCount);
-
-    // Count power words
-    const powerCount = words.filter(word => 
-      powerWordsList.includes(word.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g, ""))
-    ).length;
-    setPowerWords(powerCount);
-
-    // Count common words
-    const commonCount = words.filter(word => 
-      commonWordsList.includes(word.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g, ""))
-    ).length;
-    setCommonWords(commonCount);
-
-    // Count uncommon words (all words minus common words)
-    const uncommonCount = wordCount - commonCount;
-    setUncommonWords(uncommonCount);
-
-    // Calculate score (0-100)
-    let calculatedScore = 0;
-    
-    // Word count factor (5-10 words is ideal for headlines)
-    if (wordCount >= 5 && wordCount <= 10) {
-      calculatedScore += 20;
-    } else if (wordCount > 10 && wordCount <= 15) {
-      calculatedScore += 15;
-    } else if (wordCount > 15) {
-      calculatedScore += 5;
-    } else if (wordCount > 0) {
-      calculatedScore += 10;
-    }
-    
-    // Character count factor (25-55 characters is ideal)
-    if (characterCount >= 25 && characterCount <= 55) {
-      calculatedScore += 20;
-    } else if (characterCount > 55 && characterCount <= 70) {
-      calculatedScore += 15;
-    } else if (characterCount > 70) {
-      calculatedScore += 5;
-    } else if (characterCount > 0) {
-      calculatedScore += 10;
-    }
-    
-    // Emotional words factor
-    calculatedScore += Math.min(emotionalCount * 10, 20);
-    
-    // Power words factor
-    calculatedScore += Math.min(powerCount * 10, 20);
-    
-    // Uncommon words factor (diversity of language)
-    const uncommonRatio = uncommonCount / wordCount;
-    calculatedScore += Math.min(Math.round(uncommonRatio * 20), 20);
-    
-    // Ensure score is between 0-100
-    calculatedScore = Math.max(0, Math.min(100, calculatedScore));
-    
-    setScore(calculatedScore);
-    
-    // Generate feedback
-    const newFeedback = [];
-    
-    if (wordCount < 5) {
-      newFeedback.push("Your headline is too short. Aim for 5-10 words for optimal engagement.");
-    } else if (wordCount > 10) {
-      newFeedback.push("Your headline is a bit long. Consider shortening to 5-10 words for better impact.");
-    } else {
-      newFeedback.push("Great headline length! Headlines with 5-10 words perform best.");
-    }
-    
-    if (characterCount < 25) {
-      newFeedback.push("Add more detail to reach the ideal character count of 25-55 characters.");
-    } else if (characterCount > 55) {
-      newFeedback.push("Your headline might get cut off in search results. Try to keep it under 55 characters.");
-    } else {
-      newFeedback.push("Perfect character count! Headlines with 25-55 characters perform best in search results.");
-    }
-    
-    if (emotionalCount === 0) {
-      newFeedback.push("Add emotional words to increase engagement (e.g., amazing, incredible, essential).");
-    } else if (emotionalCount >= 2) {
-      newFeedback.push("Good use of emotional language! This helps create a connection with readers.");
-    }
-    
-    if (powerCount === 0) {
-      newFeedback.push("Include power words to strengthen your headline (e.g., proven, guaranteed, instantly).");
-    } else if (powerCount >= 2) {
-      newFeedback.push("Excellent use of power words! These create urgency and importance.");
-    }
-    
-    if (uncommonRatio < 0.3) {
-      newFeedback.push("Try using more unique or uncommon words to make your headline stand out.");
-    } else {
-      newFeedback.push("Good balance of common and uncommon words in your headline.");
-    }
-    
-    setFeedback(newFeedback);
-  };
-
-  const getScoreColor = () => {
-    if (score >= 80) return "text-green-500";
-    if (score >= 60) return "text-yellow-500";
-    return "text-red-500";
-  };
-
-  const getScoreText = () => {
-    if (score >= 80) return "Excellent";
-    if (score >= 60) return "Good";
-    if (score >= 40) return "Average";
-    return "Needs Improvement";
+  const getScoreColor = (score: number) => {
+    if (score >= 80) return "text-green-600";
+    if (score >= 60) return "text-lime-600";
+    if (score >= 40) return "text-yellow-600";
+    if (score >= 20) return "text-orange-600";
+    return "text-red-600";
   };
 
   return (
@@ -183,121 +134,112 @@ export default function HeadlineAnalyzer() {
       gradient="from-purple-500 to-pink-500"
     >
       <div className="space-y-6">
-        <div className="bg-white rounded-lg shadow-md p-6">
-          <h2 className="text-xl font-semibold mb-4">Enter Your Headline</h2>
-          <div className="space-y-4">
-            <div>
-              <textarea
-                value={headline}
-                onChange={(e) => setHeadline(e.target.value)}
-                placeholder="Enter your headline here (e.g., '10 Proven Ways to Boost Your Website Traffic')"
-                className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                rows={3}
-              />
-              <div className="mt-2 text-sm text-gray-500 flex justify-between">
-                <span>{characterCount} characters</span>
-                <span>{wordCount} words</span>
-              </div>
-            </div>
-          </div>
+        <div>
+          <label htmlFor="headline" className="block text-sm font-medium text-gray-700 mb-1">
+            Enter your headline
+          </label>
+          <input
+            type="text"
+            id="headline"
+            value={headline}
+            onChange={(e) => setHeadline(e.target.value)}
+            className="block w-full rounded-md border border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-3"
+            placeholder="e.g. 10 Proven Ways to Boost Your Website Traffic"
+          />
         </div>
 
-        {headline.trim() !== "" && (
+        {headline.trim() && (
           <>
-            <div className="bg-white rounded-lg shadow-md p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-semibold">Headline Score</h2>
-                <div className="flex items-center">
-                  <div className={`text-3xl font-bold ${getScoreColor()}`}>{score}</div>
-                  <div className="text-gray-400 ml-1">/100</div>
+            <div className="bg-gray-50 rounded-lg p-6 text-center">
+              <div className="inline-block rounded-full w-32 h-32 border-8 border-gray-200 relative mb-4">
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <span className={`text-3xl font-bold ${getScoreColor(analysis.score)}`}>
+                    {analysis.score}
+                  </span>
                 </div>
               </div>
-              
-              <div className="w-full bg-gray-200 rounded-full h-4 mb-2">
-                <div 
-                  className={`h-4 rounded-full ${
-                    score >= 80 ? "bg-green-500" : score >= 60 ? "bg-yellow-500" : "bg-red-500"
-                  }`}
-                  style={{ width: `${score}%` }}
-                ></div>
-              </div>
-              
-              <p className={`text-center font-medium ${getScoreColor()}`}>
-                {getScoreText()}
-              </p>
+              <h3 className="text-xl font-medium text-gray-900">
+                {analysis.score >= 80 && "Excellent!"}
+                {analysis.score >= 60 && analysis.score < 80 && "Good"}
+                {analysis.score >= 40 && analysis.score < 60 && "Average"}
+                {analysis.score >= 20 && analysis.score < 40 && "Below Average"}
+                {analysis.score < 20 && "Poor"}
+              </h3>
+              <p className="text-gray-600 mt-1">Your headline has a {analysis.sentiment} sentiment.</p>
             </div>
 
-            <div className="bg-white rounded-lg shadow-md p-6">
-              <h2 className="text-xl font-semibold mb-4">Analysis</h2>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                <div className="bg-gray-50 p-4 rounded-lg">
-                  <div className="text-sm text-gray-500 mb-1">Word Count</div>
-                  <div className="text-2xl font-semibold">{wordCount}</div>
-                  <div className="text-xs text-gray-400">Ideal: 5-10 words</div>
-                </div>
-                <div className="bg-gray-50 p-4 rounded-lg">
-                  <div className="text-sm text-gray-500 mb-1">Character Count</div>
-                  <div className="text-2xl font-semibold">{characterCount}</div>
-                  <div className="text-xs text-gray-400">Ideal: 25-55 characters</div>
-                </div>
-                <div className="bg-gray-50 p-4 rounded-lg">
-                  <div className="text-sm text-gray-500 mb-1">Emotional Words</div>
-                  <div className="text-2xl font-semibold">{emotionalWords}</div>
-                  <div className="text-xs text-gray-400">Ideal: At least 1</div>
-                </div>
-                <div className="bg-gray-50 p-4 rounded-lg">
-                  <div className="text-sm text-gray-500 mb-1">Power Words</div>
-                  <div className="text-2xl font-semibold">{powerWords}</div>
-                  <div className="text-xs text-gray-400">Ideal: At least 1</div>
-                </div>
-              </div>
-              
-              <h3 className="font-medium text-lg mb-3">Improvement Suggestions</h3>
-              <div className="space-y-2">
-                {feedback.map((item, index) => (
-                  <div key={index} className="flex items-start">
-                    {item.includes("Great") || item.includes("Perfect") || item.includes("Good") || item.includes("Excellent") ? (
-                      <CheckCircle className="h-5 w-5 text-green-500 mr-2 flex-shrink-0 mt-0.5" />
-                    ) : (
-                      <Info className="h-5 w-5 text-blue-500 mr-2 flex-shrink-0 mt-0.5" />
-                    )}
-                    <p className="text-sm text-gray-700">{item}</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="bg-white p-4 rounded-md shadow-sm border border-gray-100">
+                <h3 className="font-medium text-gray-900 mb-2">Word Analysis</h3>
+                <div className="space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Word Count:</span>
+                    <span className="font-medium">{analysis.wordCount}</span>
                   </div>
-                ))}
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Character Count:</span>
+                    <span className="font-medium">{analysis.characterCount}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Emotional Words:</span>
+                    <span className="font-medium">{analysis.emotionalWords}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Power Words:</span>
+                    <span className="font-medium">{analysis.powerWords}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Common Words:</span>
+                    <span className="font-medium">{analysis.commonWords}</span>
+                  </div>
+                </div>
               </div>
-            </div>
 
-            <div className="bg-white rounded-lg shadow-md p-6">
-              <h2 className="text-xl font-semibold mb-4">Headline Writing Tips</h2>
-              <ul className="space-y-2 text-sm text-gray-700">
-                <li className="flex items-start">
-                  <div className="mr-2 text-purple-500">•</div>
-                  <p>Use numbers when possible (e.g., "7 Ways to..." instead of "Ways to...")</p>
-                </li>
-                <li className="flex items-start">
-                  <div className="mr-2 text-purple-500">•</div>
-                  <p>Include a promise or benefit to the reader</p>
-                </li>
-                <li className="flex items-start">
-                  <div className="mr-2 text-purple-500">•</div>
-                  <p>Create a sense of urgency or curiosity</p>
-                </li>
-                <li className="flex items-start">
-                  <div className="mr-2 text-purple-500">•</div>
-                  <p>Be specific rather than vague</p>
-                </li>
-                <li className="flex items-start">
-                  <div className="mr-2 text-purple-500">•</div>
-                  <p>Use strong, active verbs</p>
-                </li>
-                <li className="flex items-start">
-                  <div className="mr-2 text-purple-500">•</div>
-                  <p>Address your audience directly with "you" and "your"</p>
-                </li>
-              </ul>
+              <div className="bg-white p-4 rounded-md shadow-sm border border-gray-100">
+                <h3 className="font-medium text-gray-900 mb-2">Recommendations</h3>
+                <ul className="space-y-1 text-sm">
+                  {analysis.wordCount < 6 && (
+                    <li className="text-orange-600">• Add more words (aim for 6-10 words)</li>
+                  )}
+                  {analysis.wordCount > 15 && (
+                    <li className="text-orange-600">• Shorten your headline (aim for 6-10 words)</li>
+                  )}
+                  {analysis.characterCount < 30 && (
+                    <li className="text-orange-600">• Add more characters (aim for 30-65 characters)</li>
+                  )}
+                  {analysis.characterCount > 80 && (
+                    <li className="text-orange-600">• Shorten your headline (aim for 30-65 characters)</li>
+                  )}
+                  {analysis.emotionalWords === 0 && (
+                    <li className="text-orange-600">• Add emotional words to increase engagement</li>
+                  )}
+                  {analysis.powerWords === 0 && (
+                    <li className="text-orange-600">• Add power words to increase click-through rate</li>
+                  )}
+                  {analysis.commonWords > 3 && (
+                    <li className="text-orange-600">• Reduce common words to make your headline more unique</li>
+                  )}
+                  {analysis.score >= 80 && (
+                    <li className="text-green-600">• Great job! Your headline is well-optimized</li>
+                  )}
+                </ul>
+              </div>
             </div>
           </>
+        )}
+
+        {!headline.trim() && (
+          <div className="bg-blue-50 p-4 rounded-md">
+            <h3 className="text-lg font-medium text-blue-800 mb-2">Headline Writing Tips</h3>
+            <ul className="list-disc pl-5 text-blue-700 space-y-1">
+              <li>Use numbers when possible (e.g., "7 Ways to..." instead of "Ways to...")</li>
+              <li>Include emotional and power words to increase engagement</li>
+              <li>Keep headlines between 6-10 words for optimal performance</li>
+              <li>Aim for 30-65 characters to avoid truncation in search results</li>
+              <li>Use specific and clear language that promises value</li>
+              <li>Test multiple variations to find the most effective headline</li>
+            </ul>
+          </div>
         )}
       </div>
     </ToolLayout>

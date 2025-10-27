@@ -1,65 +1,100 @@
 "use client";
 
-import { useState } from "react";
 import { FileCode } from "lucide-react";
-import ToolLayout from "../../components/ToolLayout";
+import ToolLayout from "@/app/components/ToolLayout";
+import { useState } from "react";
 
-interface DisallowRule {
+interface Rule {
   userAgent: string;
-  disallow: string;
+  allow: string[];
+  disallow: string[];
 }
 
 export default function RobotsTxtGenerator() {
   const [sitemapUrl, setSitemapUrl] = useState("");
-  const [allowAll, setAllowAll] = useState(true);
-  const [rules, setRules] = useState<DisallowRule[]>([
-    { userAgent: "*", disallow: "" },
+  const [rules, setRules] = useState<Rule[]>([
+    { userAgent: "*", allow: [], disallow: ["/admin", "/private"] }
   ]);
-  const [result, setResult] = useState("");
+  const [generatedContent, setGeneratedContent] = useState("");
 
   const addRule = () => {
-    setRules([...rules, { userAgent: "*", disallow: "" }]);
+    setRules([...rules, { userAgent: "*", allow: [], disallow: [] }]);
   };
 
   const removeRule = (index: number) => {
-    setRules(rules.filter((_, i) => i !== index));
+    const updatedRules = [...rules];
+    updatedRules.splice(index, 1);
+    setRules(updatedRules);
   };
 
-  const updateRule = (
-    index: number,
-    field: keyof DisallowRule,
-    value: string
-  ) => {
-    const newRules = [...rules];
-    newRules[index] = { ...newRules[index], [field]: value };
-    setRules(newRules);
+  const updateUserAgent = (index: number, value: string) => {
+    const updatedRules = [...rules];
+    updatedRules[index].userAgent = value;
+    setRules(updatedRules);
   };
 
-  const handleGenerate = () => {
-    let robotsTxt = "";
+  const addPath = (ruleIndex: number, type: "allow" | "disallow", path: string = "") => {
+    const updatedRules = [...rules];
+    updatedRules[ruleIndex][type].push(path);
+    setRules(updatedRules);
+  };
 
-    if (allowAll) {
-      robotsTxt = `# Allow all robots complete access
-User-agent: *
-Disallow:`;
-    } else {
-      const ruleLines = rules
-        .filter((rule) => rule.userAgent.trim())
-        .map((rule) => {
-          return `User-agent: ${rule.userAgent}
-Disallow: ${rule.disallow || "/"}`;
-        })
-        .join("\n\n");
+  const updatePath = (ruleIndex: number, type: "allow" | "disallow", pathIndex: number, value: string) => {
+    const updatedRules = [...rules];
+    updatedRules[ruleIndex][type][pathIndex] = value;
+    setRules(updatedRules);
+  };
 
-      robotsTxt = ruleLines;
-    }
+  const removePath = (ruleIndex: number, type: "allow" | "disallow", pathIndex: number) => {
+    const updatedRules = [...rules];
+    updatedRules[ruleIndex][type].splice(pathIndex, 1);
+    setRules(updatedRules);
+  };
 
+  const generateRobotsTxt = () => {
+    let content = "";
+    
+    // Add rules
+    rules.forEach(rule => {
+      content += `User-agent: ${rule.userAgent}\n`;
+      
+      // Add allow paths
+      rule.allow.forEach(path => {
+        if (path.trim()) {
+          content += `Allow: ${path}\n`;
+        }
+      });
+      
+      // Add disallow paths
+      rule.disallow.forEach(path => {
+        if (path.trim()) {
+          content += `Disallow: ${path}\n`;
+        }
+      });
+      
+      content += "\n";
+    });
+    
+    // Add sitemap if provided
     if (sitemapUrl.trim()) {
-      robotsTxt += `\n\n# Sitemap location
-Sitemap: ${sitemapUrl}`;
+      content += `Sitemap: ${sitemapUrl}\n`;
     }
+    
+    setGeneratedContent(content);
+  };
 
-    setResult(robotsTxt);
+  const downloadRobotsTxt = () => {
+    if (!generatedContent) return;
+    
+    const blob = new Blob([generatedContent], { type: "text/plain;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", "robots.txt");
+    link.style.visibility = "hidden";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   return (
@@ -70,178 +105,151 @@ Sitemap: ${sitemapUrl}`;
       gradient="from-teal-500 to-cyan-500"
     >
       <div className="space-y-6">
-        {/* Access Type */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-3">
-            Access Type
-          </label>
-          <div className="space-y-2">
-            <label className="flex items-center gap-3 p-4 border border-gray-300 rounded-xl cursor-pointer hover:bg-gray-50 transition-colors">
-              <input
-                type="radio"
-                checked={allowAll}
-                onChange={() => setAllowAll(true)}
-                className="w-4 h-4 text-teal-600"
-              />
-              <div>
-                <div className="font-medium text-gray-900">
-                  Allow all robots
-                </div>
-                <div className="text-sm text-gray-600">
-                  Allow all search engines to crawl your entire site
-                </div>
-              </div>
-            </label>
-
-            <label className="flex items-center gap-3 p-4 border border-gray-300 rounded-xl cursor-pointer hover:bg-gray-50 transition-colors">
-              <input
-                type="radio"
-                checked={!allowAll}
-                onChange={() => setAllowAll(false)}
-                className="w-4 h-4 text-teal-600"
-              />
-              <div>
-                <div className="font-medium text-gray-900">Custom rules</div>
-                <div className="text-sm text-gray-600">
-                  Define specific rules for different robots
-                </div>
-              </div>
-            </label>
-          </div>
-        </div>
-
-        {/* Custom Rules */}
-        {!allowAll && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <label className="block text-sm font-medium text-gray-700">
-                Disallow Rules
-              </label>
-              <button
-                onClick={addRule}
-                className="text-sm text-teal-600 hover:text-teal-700 font-medium"
-              >
-                + Add Rule
-              </button>
-            </div>
-
-            <div className="space-y-3 max-h-80 overflow-y-auto">
-              {rules.map((rule, index) => (
-                <div
-                  key={index}
-                  className="bg-gray-50 rounded-xl p-4 space-y-3 border border-gray-200"
-                >
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs text-gray-600 mb-1">
-                        User Agent
-                      </label>
-                      <input
-                        type="text"
-                        value={rule.userAgent}
-                        onChange={(e) =>
-                          updateRule(index, "userAgent", e.target.value)
-                        }
-                        placeholder="* (all) or Googlebot"
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all outline-none text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-gray-600 mb-1">
-                        Disallow Path
-                      </label>
-                      <input
-                        type="text"
-                        value={rule.disallow}
-                        onChange={(e) =>
-                          updateRule(index, "disallow", e.target.value)
-                        }
-                        placeholder="/admin or leave empty"
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all outline-none text-sm"
-                      />
-                    </div>
-                  </div>
-                  {rules.length > 1 && (
-                    <button
-                      onClick={() => removeRule(index)}
-                      className="text-red-500 hover:text-red-700 text-sm font-medium"
-                    >
-                      Remove Rule
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            <div className="bg-blue-50 rounded-xl p-4 border border-blue-100">
-              <p className="text-sm text-blue-800">
-                💡 Common user agents: * (all), Googlebot, Bingbot, Slurp
-                (Yahoo)
-                <br />
-                Leave disallow empty to allow all, or use / to disallow all
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Sitemap URL */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Sitemap URL (Optional)
+          <label htmlFor="sitemap" className="block text-sm font-medium text-gray-700 mb-1">
+            Sitemap URL (optional)
           </label>
           <input
             type="text"
+            id="sitemap"
             value={sitemapUrl}
             onChange={(e) => setSitemapUrl(e.target.value)}
-            placeholder="https://example.com/sitemap.xml"
-            className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all outline-none"
+            className="block w-full rounded-md border border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-3"
+            placeholder="e.g. https://example.com/sitemap.xml"
           />
         </div>
 
-        {/* Generate Button */}
-        <button
-          onClick={handleGenerate}
-          className="w-full bg-gradient-to-r from-teal-500 to-cyan-500 text-white font-semibold py-4 px-6 rounded-xl hover:shadow-lg hover:scale-[1.02] transition-all duration-200"
-        >
-          Generate Robots.txt
-        </button>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-medium text-gray-900">Rules</h3>
+            <button
+              onClick={addRule}
+              className="inline-flex items-center px-3 py-1 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+            >
+              Add Rule
+            </button>
+          </div>
 
-        {/* Result */}
-        {result && (
-          <div className="mt-6">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-lg font-semibold text-gray-900">
-                Your Robots.txt File
-              </h3>
+          {rules.map((rule, ruleIndex) => (
+            <div key={ruleIndex} className="bg-gray-50 p-4 rounded-md space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex-1">
+                  <label htmlFor={`userAgent-${ruleIndex}`} className="block text-sm font-medium text-gray-700 mb-1">
+                    User Agent
+                  </label>
+                  <input
+                    type="text"
+                    id={`userAgent-${ruleIndex}`}
+                    value={rule.userAgent}
+                    onChange={(e) => updateUserAgent(ruleIndex, e.target.value)}
+                    className="block w-full rounded-md border border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2"
+                    placeholder="e.g. *, Googlebot"
+                  />
+                </div>
+                <button
+                  onClick={() => removeRule(ruleIndex)}
+                  className="ml-4 text-red-600 hover:text-red-800"
+                  disabled={rules.length === 1}
+                >
+                  Remove
+                </button>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="text-sm font-medium text-gray-700">Allow Paths</h4>
+                  <button
+                    onClick={() => addPath(ruleIndex, "allow")}
+                    className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-md hover:bg-green-200"
+                  >
+                    Add Path
+                  </button>
+                </div>
+                {rule.allow.map((path, pathIndex) => (
+                  <div key={pathIndex} className="flex items-center mb-2">
+                    <input
+                      type="text"
+                      value={path}
+                      onChange={(e) => updatePath(ruleIndex, "allow", pathIndex, e.target.value)}
+                      className="block w-full rounded-md border border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2"
+                      placeholder="e.g. /public"
+                    />
+                    <button
+                      onClick={() => removePath(ruleIndex, "allow", pathIndex)}
+                      className="ml-2 text-red-600 hover:text-red-800"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="text-sm font-medium text-gray-700">Disallow Paths</h4>
+                  <button
+                    onClick={() => addPath(ruleIndex, "disallow")}
+                    className="text-xs bg-red-100 text-red-800 px-2 py-1 rounded-md hover:bg-red-200"
+                  >
+                    Add Path
+                  </button>
+                </div>
+                {rule.disallow.map((path, pathIndex) => (
+                  <div key={pathIndex} className="flex items-center mb-2">
+                    <input
+                      type="text"
+                      value={path}
+                      onChange={(e) => updatePath(ruleIndex, "disallow", pathIndex, e.target.value)}
+                      className="block w-full rounded-md border border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2"
+                      placeholder="e.g. /admin"
+                    />
+                    <button
+                      onClick={() => removePath(ruleIndex, "disallow", pathIndex)}
+                      className="ml-2 text-red-600 hover:text-red-800"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex justify-center">
+          <button
+            onClick={generateRobotsTxt}
+            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+          >
+            Generate robots.txt
+          </button>
+        </div>
+
+        {generatedContent && (
+          <div className="space-y-4">
+            <h3 className="text-lg font-medium text-gray-900">Generated robots.txt</h3>
+            <div className="bg-gray-800 rounded-md p-4 overflow-x-auto">
+              <pre className="text-gray-200 text-sm whitespace-pre-wrap">{generatedContent}</pre>
+            </div>
+            <div className="flex justify-end">
               <button
-                onClick={() => navigator.clipboard.writeText(result)}
-                className="text-sm text-teal-600 hover:text-teal-700 font-medium"
+                onClick={downloadRobotsTxt}
+                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
               >
-                Copy to Clipboard
+                Download robots.txt
               </button>
             </div>
-            <pre className="bg-gray-900 text-green-400 p-6 rounded-xl overflow-x-auto text-sm font-mono">
-              {result}
-            </pre>
-            <p className="text-sm text-gray-600 mt-2">
-              💡 Save this as{" "}
-              <code className="bg-gray-100 px-2 py-1 rounded">robots.txt</code>{" "}
-              in your website&apos;s root directory
-            </p>
           </div>
         )}
 
-        {/* Info Section */}
-        <div className="bg-gray-50 rounded-xl p-6 border border-gray-200">
-          <h3 className="font-semibold text-gray-900 mb-2">
-            📚 What is robots.txt?
-          </h3>
-          <p className="text-sm text-gray-600 leading-relaxed">
-            The robots.txt file tells search engine crawlers which URLs they can
-            access on your site. This is used mainly to avoid overloading your
-            site with requests and to prevent crawling of private or duplicate
-            content.
-          </p>
+        <div className="bg-blue-50 p-4 rounded-md">
+          <h3 className="text-lg font-medium text-blue-800 mb-2">Next Steps</h3>
+          <ol className="list-decimal pl-5 text-blue-700 space-y-1">
+            <li>Download the generated robots.txt file</li>
+            <li>Upload it to your website's root directory</li>
+            <li>Verify it's accessible at yourdomain.com/robots.txt</li>
+            <li>Consider adding a sitemap reference for better indexing</li>
+          </ol>
         </div>
       </div>
     </ToolLayout>
