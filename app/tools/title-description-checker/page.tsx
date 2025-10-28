@@ -4,144 +4,96 @@ import { Search, Check, X, AlertTriangle, Info } from "lucide-react";
 import { useState } from "react";
 import ToolLayout from "@/app/components/ToolLayout";
 
-interface AnalysisResult {
+interface ApiAnalysisResult {
   title: {
+    text: string;
     length: number;
-    lengthStatus: "good" | "warning" | "bad";
-    keywordPresent: boolean;
-    keywordPosition: number | null;
-    suggestions: string[];
+    wordCount: number;
+    isTooShort: boolean;
+    isTooLong: boolean;
+    isOptimalLength: boolean;
+    score: number;
   };
   description: {
+    text: string;
     length: number;
-    lengthStatus: "good" | "warning" | "bad";
-    keywordPresent: boolean;
-    keywordPosition: number | null;
-    suggestions: string[];
+    wordCount: number;
+    isTooShort: boolean;
+    isTooLong: boolean;
+    isOptimalLength: boolean;
+    score: number;
   };
-  keyword: string;
+  keywords?: {
+    keywords: Array<{
+      keyword: string;
+      inTitle: boolean;
+      inDescription: boolean;
+      titleStartsWithKeyword: boolean;
+      descriptionStartsWithKeyword: boolean;
+      optimal: boolean;
+    }>;
+    keywordsInTitle: number;
+    keywordsInDescription: number;
+    keywordsAtTitleStart: number;
+    keywordsAtDescriptionStart: number;
+    optimalKeywordUsage: number;
+  };
+  suggestions: string[];
+  overallScore: number;
+  rating: string;
 }
 
 export default function TitleDescriptionChecker() {
   const [title, setTitle] = useState<string>("");
   const [description, setDescription] = useState<string>("");
-  const [keyword, setKeyword] = useState<string>("");
-  const [results, setResults] = useState<AnalysisResult | null>(null);
+  const [keywords, setKeywords] = useState<string>("");
+  const [results, setResults] = useState<ApiAnalysisResult | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [error, setError] = useState("");
 
-  // Analyze title and description
-  const analyzeTitleDescription = () => {
-    if (!title.trim() || !description.trim() || !keyword.trim()) return;
+  // Analyze title and description using API
+  const analyzeTitleDescription = async () => {
+    if (!title.trim() || !description.trim()) {
+      setError("Both title and description are required");
+      return;
+    }
 
-    const keywordLower = keyword.toLowerCase();
-    const titleLower = title.toLowerCase();
-    const descriptionLower = description.toLowerCase();
+    setIsAnalyzing(true);
+    setError("");
+    setResults(null);
 
-    // Title analysis
-    const titleLength = title.length;
-    let titleLengthStatus: "good" | "warning" | "bad" = "good";
-    
-    if (titleLength < 30) {
-      titleLengthStatus = "warning";
-    } else if (titleLength > 60) {
-      titleLengthStatus = "bad";
-    }
-    
-    const titleKeywordPresent = titleLower.includes(keywordLower);
-    const titleKeywordPosition = titleKeywordPresent ? titleLower.indexOf(keywordLower) : null;
-    
-    const titleSuggestions: string[] = [];
-    
-    if (titleLengthStatus === "warning" && titleLength < 30) {
-      titleSuggestions.push("Title is too short. Aim for 50-60 characters for optimal visibility in search results.");
-    } else if (titleLengthStatus === "bad" && titleLength > 60) {
-      titleSuggestions.push("Title is too long. Keep it under 60 characters to prevent truncation in search results.");
-    }
-    
-    if (!titleKeywordPresent) {
-      titleSuggestions.push("Primary keyword is missing from the title. Consider including it for better SEO.");
-    } else if (titleKeywordPosition !== null && titleKeywordPosition > 30) {
-      titleSuggestions.push("Consider moving the primary keyword closer to the beginning of the title.");
-    }
-    
-    if (title === title.toUpperCase()) {
-      titleSuggestions.push("Avoid using ALL CAPS in titles as it may appear spammy.");
-    }
-    
-    if ((title.match(/[!?]/g) || []).length > 1) {
-      titleSuggestions.push("Reduce excessive punctuation in the title.");
-    }
-    
-    // Description analysis
-    const descriptionLength = description.length;
-    let descriptionLengthStatus: "good" | "warning" | "bad" = "good";
-    
-    if (descriptionLength < 120) {
-      descriptionLengthStatus = "warning";
-    } else if (descriptionLength > 160) {
-      descriptionLengthStatus = "bad";
-    }
-    
-    const descriptionKeywordPresent = descriptionLower.includes(keywordLower);
-    const descriptionKeywordPosition = descriptionKeywordPresent ? descriptionLower.indexOf(keywordLower) : null;
-    
-    const descriptionSuggestions: string[] = [];
-    
-    if (descriptionLengthStatus === "warning" && descriptionLength < 120) {
-      descriptionSuggestions.push("Description is too short. Aim for 120-160 characters for optimal visibility in search results.");
-    } else if (descriptionLengthStatus === "bad" && descriptionLength > 160) {
-      descriptionSuggestions.push("Description is too long. Keep it under 160 characters to prevent truncation in search results.");
-    }
-    
-    if (!descriptionKeywordPresent) {
-      descriptionSuggestions.push("Primary keyword is missing from the description. Consider including it for better SEO.");
-    } else if (descriptionKeywordPosition !== null && descriptionKeywordPosition > 50) {
-      descriptionSuggestions.push("Consider moving the primary keyword closer to the beginning of the description.");
-    }
-    
-    if (!description.includes("call to action") && !description.toLowerCase().includes("learn") && 
-        !description.toLowerCase().includes("discover") && !description.toLowerCase().includes("find") && 
-        !description.toLowerCase().includes("get") && !description.toLowerCase().includes("read")) {
-      descriptionSuggestions.push("Consider adding a call to action in your description to improve click-through rates.");
-    }
-    
-    setResults({
-      title: {
-        length: titleLength,
-        lengthStatus: titleLengthStatus,
-        keywordPresent: titleKeywordPresent,
-        keywordPosition: titleKeywordPosition,
-        suggestions: titleSuggestions
-      },
-      description: {
-        length: descriptionLength,
-        lengthStatus: descriptionLengthStatus,
-        keywordPresent: descriptionKeywordPresent,
-        keywordPosition: descriptionKeywordPosition,
-        suggestions: descriptionSuggestions
-      },
-      keyword
-    });
-  };
+    try {
+      const keywordArray = keywords.trim() 
+        ? keywords.split(',').map(k => k.trim()).filter(Boolean)
+        : undefined;
 
-  // Get status color
-  const getStatusColor = (status: "good" | "warning" | "bad") => {
-    switch (status) {
-      case "good": return "text-green-600";
-      case "warning": return "text-yellow-600";
-      case "bad": return "text-red-600";
-      default: return "text-gray-600";
+      const response = await fetch('/api/title-description-checker', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: title.trim(),
+          description: description.trim(),
+          keywords: keywordArray,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to analyze title and description');
+      }
+
+      const data = await response.json();
+      setResults(data.data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred');
+    } finally {
+      setIsAnalyzing(false);
     }
   };
 
-  // Get status icon
-  const getStatusIcon = (status: "good" | "warning" | "bad") => {
-    switch (status) {
-      case "good": return <Check className="h-5 w-5 text-green-600" />;
-      case "warning": return <AlertTriangle className="h-5 w-5 text-yellow-600" />;
-      case "bad": return <X className="h-5 w-5 text-red-600" />;
-      default: return <Info className="h-5 w-5 text-gray-600" />;
-    }
-  };
+
 
   return (
     <ToolLayout
@@ -151,19 +103,22 @@ export default function TitleDescriptionChecker() {
       gradient="from-purple-500 to-indigo-500"
     >
       <div className="space-y-6">
-        {/* Keyword Input */}
+        {/* Keywords Input */}
         <div>
-          <label htmlFor="keyword" className="block text-sm font-medium text-gray-700 mb-1">
-            Primary Keyword or Phrase
+          <label htmlFor="keywords" className="block text-sm font-medium text-gray-700 mb-1">
+            Keywords (Optional)
           </label>
           <input
             type="text"
-            id="keyword"
+            id="keywords"
             className="block w-full rounded-md border border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2"
-            placeholder="e.g., SEO optimization"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
+            placeholder="Enter keywords separated by commas (e.g., SEO, optimization, marketing)..."
+            value={keywords}
+            onChange={(e) => setKeywords(e.target.value)}
           />
+          <p className="text-sm text-gray-500 mt-1">
+            Separate multiple keywords with commas for keyword analysis
+          </p>
         </div>
 
         {/* Title Input */}
@@ -232,14 +187,27 @@ export default function TitleDescriptionChecker() {
           </div>
         </div>
 
+        {/* Error Display */}
+        {error && (
+          <div className="bg-red-50 border border-red-200 rounded-md p-4">
+            <div className="flex">
+              <X className="h-5 w-5 text-red-400" />
+              <div className="ml-3">
+                <p className="text-sm text-red-800">{error}</p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Analyze Button */}
         <div className="flex justify-center">
           <button
             onClick={analyzeTitleDescription}
-            disabled={!title.trim() || !description.trim() || !keyword.trim()}
+            disabled={!title.trim() || !description.trim() || isAnalyzing}
             className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-blue-300"
           >
-            Analyze Meta Content
+            <Search className="w-5 h-5 mr-2" />
+            {isAnalyzing ? 'Analyzing...' : 'Analyze Meta Content'}
           </button>
         </div>
 
@@ -262,13 +230,35 @@ export default function TitleDescriptionChecker() {
         {/* Results Section */}
         {results && (
           <div className="space-y-6">
-            <h3 className="text-lg font-medium text-gray-900">Analysis Results</h3>
+            {/* Overall Score */}
+            <div className="bg-white shadow overflow-hidden sm:rounded-lg">
+              <div className="px-4 py-5 sm:px-6 bg-gray-50">
+                <h3 className="text-lg leading-6 font-medium text-gray-900">
+                  Overall Analysis
+                </h3>
+              </div>
+              <div className="border-t border-gray-200 px-4 py-5 sm:p-0">
+                <dl className="sm:divide-y sm:divide-gray-200">
+                  <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                    <dt className="text-sm font-medium text-gray-500">Overall Score</dt>
+                    <dd className="mt-1 text-sm sm:mt-0 sm:col-span-2 flex items-center">
+                      <span className={`font-semibold ${
+                        results.overallScore >= 80 ? "text-green-600" :
+                        results.overallScore >= 60 ? "text-yellow-600" : "text-red-600"
+                      }`}>
+                        {results.overallScore}/100 ({results.rating})
+                      </span>
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
             
             {/* Title Analysis */}
             <div className="bg-white shadow overflow-hidden sm:rounded-lg">
               <div className="px-4 py-5 sm:px-6 bg-gray-50">
                 <h3 className="text-lg leading-6 font-medium text-gray-900">
-                  Title Analysis
+                  Title Analysis (Score: {results.title.score}/100)
                 </h3>
               </div>
               <div className="border-t border-gray-200 px-4 py-5 sm:p-0">
@@ -276,57 +266,18 @@ export default function TitleDescriptionChecker() {
                   <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                     <dt className="text-sm font-medium text-gray-500">Length</dt>
                     <dd className="mt-1 text-sm sm:mt-0 sm:col-span-2 flex items-center">
-                      <span className={getStatusColor(results.title.lengthStatus)}>
-                        {results.title.length} characters
+                      <span className={`${
+                        results.title.isOptimalLength ? "text-green-600" :
+                        results.title.isTooShort || results.title.isTooLong ? "text-red-600" : "text-yellow-600"
+                      }`}>
+                        {results.title.length} characters ({results.title.wordCount} words)
                       </span>
                       <span className="ml-2">
-                        {getStatusIcon(results.title.lengthStatus)}
-                      </span>
-                    </dd>
-                  </div>
-                  <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                    <dt className="text-sm font-medium text-gray-500">Keyword Presence</dt>
-                    <dd className="mt-1 text-sm sm:mt-0 sm:col-span-2 flex items-center">
-                      <span className={results.title.keywordPresent ? "text-green-600" : "text-red-600"}>
-                        {results.title.keywordPresent ? "Present" : "Missing"}
-                      </span>
-                      <span className="ml-2">
-                        {results.title.keywordPresent ? 
+                        {results.title.isOptimalLength ? 
                           <Check className="h-5 w-5 text-green-600" /> : 
                           <X className="h-5 w-5 text-red-600" />
                         }
                       </span>
-                    </dd>
-                  </div>
-                  {results.title.keywordPresent && results.title.keywordPosition !== null && (
-                    <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                      <dt className="text-sm font-medium text-gray-500">Keyword Position</dt>
-                      <dd className="mt-1 text-sm sm:mt-0 sm:col-span-2 flex items-center">
-                        <span className={results.title.keywordPosition < 30 ? "text-green-600" : "text-yellow-600"}>
-                          Character {results.title.keywordPosition + 1}
-                          {results.title.keywordPosition < 30 ? " (Good position)" : " (Consider moving earlier)"}
-                        </span>
-                        <span className="ml-2">
-                          {results.title.keywordPosition < 30 ? 
-                            <Check className="h-5 w-5 text-green-600" /> : 
-                            <AlertTriangle className="h-5 w-5 text-yellow-600" />
-                          }
-                        </span>
-                      </dd>
-                    </div>
-                  )}
-                  <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                    <dt className="text-sm font-medium text-gray-500">Suggestions</dt>
-                    <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
-                      {results.title.suggestions.length > 0 ? (
-                        <ul className="list-disc pl-5 space-y-1">
-                          {results.title.suggestions.map((suggestion, index) => (
-                            <li key={index}>{suggestion}</li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="text-green-600">No issues found. Your title looks good!</p>
-                      )}
                     </dd>
                   </div>
                 </dl>
@@ -337,7 +288,7 @@ export default function TitleDescriptionChecker() {
             <div className="bg-white shadow overflow-hidden sm:rounded-lg">
               <div className="px-4 py-5 sm:px-6 bg-gray-50">
                 <h3 className="text-lg leading-6 font-medium text-gray-900">
-                  Description Analysis
+                  Description Analysis (Score: {results.description.score}/100)
                 </h3>
               </div>
               <div className="border-t border-gray-200 px-4 py-5 sm:p-0">
@@ -345,62 +296,94 @@ export default function TitleDescriptionChecker() {
                   <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                     <dt className="text-sm font-medium text-gray-500">Length</dt>
                     <dd className="mt-1 text-sm sm:mt-0 sm:col-span-2 flex items-center">
-                      <span className={getStatusColor(results.description.lengthStatus)}>
-                        {results.description.length} characters
+                      <span className={`${
+                        results.description.isOptimalLength ? "text-green-600" :
+                        results.description.isTooShort || results.description.isTooLong ? "text-red-600" : "text-yellow-600"
+                      }`}>
+                        {results.description.length} characters ({results.description.wordCount} words)
                       </span>
                       <span className="ml-2">
-                        {getStatusIcon(results.description.lengthStatus)}
-                      </span>
-                    </dd>
-                  </div>
-                  <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                    <dt className="text-sm font-medium text-gray-500">Keyword Presence</dt>
-                    <dd className="mt-1 text-sm sm:mt-0 sm:col-span-2 flex items-center">
-                      <span className={results.description.keywordPresent ? "text-green-600" : "text-red-600"}>
-                        {results.description.keywordPresent ? "Present" : "Missing"}
-                      </span>
-                      <span className="ml-2">
-                        {results.description.keywordPresent ? 
+                        {results.description.isOptimalLength ? 
                           <Check className="h-5 w-5 text-green-600" /> : 
                           <X className="h-5 w-5 text-red-600" />
                         }
                       </span>
                     </dd>
                   </div>
-                  {results.description.keywordPresent && results.description.keywordPosition !== null && (
-                    <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                      <dt className="text-sm font-medium text-gray-500">Keyword Position</dt>
-                      <dd className="mt-1 text-sm sm:mt-0 sm:col-span-2 flex items-center">
-                        <span className={results.description.keywordPosition < 50 ? "text-green-600" : "text-yellow-600"}>
-                          Character {results.description.keywordPosition + 1}
-                          {results.description.keywordPosition < 50 ? " (Good position)" : " (Consider moving earlier)"}
-                        </span>
-                        <span className="ml-2">
-                          {results.description.keywordPosition < 50 ? 
-                            <Check className="h-5 w-5 text-green-600" /> : 
-                            <AlertTriangle className="h-5 w-5 text-yellow-600" />
-                          }
-                        </span>
-                      </dd>
-                    </div>
-                  )}
-                  <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                    <dt className="text-sm font-medium text-gray-500">Suggestions</dt>
-                    <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
-                      {results.description.suggestions.length > 0 ? (
-                        <ul className="list-disc pl-5 space-y-1">
-                          {results.description.suggestions.map((suggestion, index) => (
-                            <li key={index}>{suggestion}</li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="text-green-600">No issues found. Your description looks good!</p>
-                      )}
-                    </dd>
-                  </div>
                 </dl>
               </div>
             </div>
+
+            {/* Keywords Analysis */}
+            {results.keywords && (
+              <div className="bg-white shadow overflow-hidden sm:rounded-lg">
+                <div className="px-4 py-5 sm:px-6 bg-gray-50">
+                  <h3 className="text-lg leading-6 font-medium text-gray-900">
+                    Keywords Analysis
+                  </h3>
+                </div>
+                <div className="border-t border-gray-200 px-4 py-5 sm:p-0">
+                  <dl className="sm:divide-y sm:divide-gray-200">
+                    <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                      <dt className="text-sm font-medium text-gray-500">Keywords in Title</dt>
+                      <dd className="mt-1 text-sm sm:mt-0 sm:col-span-2">
+                        {results.keywords.keywordsInTitle} / {results.keywords.keywords.length}
+                      </dd>
+                    </div>
+                    <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                      <dt className="text-sm font-medium text-gray-500">Keywords in Description</dt>
+                      <dd className="mt-1 text-sm sm:mt-0 sm:col-span-2">
+                        {results.keywords.keywordsInDescription} / {results.keywords.keywords.length}
+                      </dd>
+                    </div>
+                    <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                      <dt className="text-sm font-medium text-gray-500">Keyword Details</dt>
+                      <dd className="mt-1 text-sm sm:mt-0 sm:col-span-2">
+                        <div className="space-y-2">
+                          {results.keywords.keywords.map((keyword, index) => (
+                            <div key={index} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+                              <span className="font-medium">{keyword.keyword}</span>
+                              <div className="flex items-center space-x-2">
+                                <span className={`text-xs px-2 py-1 rounded ${
+                                  keyword.inTitle ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
+                                }`}>
+                                  {keyword.inTitle ? "In Title" : "Not in Title"}
+                                </span>
+                                <span className={`text-xs px-2 py-1 rounded ${
+                                  keyword.inDescription ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
+                                }`}>
+                                  {keyword.inDescription ? "In Description" : "Not in Description"}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            )}
+
+            {/* Suggestions */}
+            {results.suggestions.length > 0 && (
+              <div className="bg-white shadow overflow-hidden sm:rounded-lg">
+                <div className="px-4 py-5 sm:px-6 bg-gray-50">
+                  <h3 className="text-lg leading-6 font-medium text-gray-900">
+                    Suggestions for Improvement
+                  </h3>
+                </div>
+                <div className="border-t border-gray-200 px-4 py-5 sm:p-0">
+                  <div className="py-4 sm:py-5 sm:px-6">
+                    <ul className="list-disc pl-5 space-y-2">
+                      {results.suggestions.map((suggestion, index) => (
+                        <li key={index} className="text-sm text-gray-700">{suggestion}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
