@@ -10,18 +10,19 @@ export default function UrlShortener() {
   const [shortenedUrl, setShortenedUrl] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState<Array<{ original: string; shortened: string; date: string }>>([]);
 
-  // This is a mock function that simulates URL shortening
-  // In a real application, this would make an API call to a URL shortening service
-  const shortenUrl = () => {
+  const shortenUrl = async () => {
     // Reset states
     setError("");
     setShortenedUrl("");
+    setLoading(true);
     
     // Basic validation
     if (!longUrl) {
       setError("Please enter a URL to shorten");
+      setLoading(false);
       return;
     }
     
@@ -29,39 +30,42 @@ export default function UrlShortener() {
       // Simple URL validation
       new URL(longUrl);
       
-      // Generate a mock shortened URL
-      const baseUrl = "https://short.url/";
-      const alias = customAlias || generateRandomAlias();
-      const newShortenedUrl = baseUrl + alias;
+      // Call the backend API
+      const response = await fetch('/api/url-shortener', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          url: longUrl,
+          customSlug: customAlias || undefined
+        }),
+      });
       
-      setShortenedUrl(newShortenedUrl);
+      const data = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to shorten URL');
+      }
+      
+      setShortenedUrl(data.data.shortUrl);
       
       // Add to history
       const now = new Date();
       setHistory([
         {
           original: longUrl,
-          shortened: newShortenedUrl,
+          shortened: data.data.shortUrl,
           date: now.toLocaleString(),
         },
         ...history,
       ]);
       
     } catch (err) {
-      setError("Please enter a valid URL including http:// or https://");
+      setError(err instanceof Error ? err.message : "Failed to shorten URL");
+    } finally {
+      setLoading(false);
     }
-  };
-  
-  const generateRandomAlias = () => {
-    const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-    let result = '';
-    const length = 6;
-    
-    for (let i = 0; i < length; i++) {
-      result += characters.charAt(Math.floor(Math.random() * characters.length));
-    }
-    
-    return result;
   };
   
   const copyToClipboard = () => {
@@ -133,9 +137,10 @@ export default function UrlShortener() {
             <div className="flex justify-end">
               <button
                 onClick={shortenUrl}
-                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                disabled={loading}
+                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-blue-300 disabled:cursor-not-allowed"
               >
-                Shorten URL
+                {loading ? "Shortening..." : "Shorten URL"}
               </button>
             </div>
           </div>
