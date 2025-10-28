@@ -10,71 +10,38 @@ export default function LoremIpsumGenerator() {
   const [includeHTML, setIncludeHTML] = useState(false);
   const [generatedText, setGeneratedText] = useState("");
   const [copied, setCopied] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  // Lorem ipsum dictionary
-  const loremWords = [
-    "lorem", "ipsum", "dolor", "sit", "amet", "consectetur", "adipiscing", "elit", 
-    "sed", "do", "eiusmod", "tempor", "incididunt", "ut", "labore", "et", "dolore", 
-    "magna", "aliqua", "enim", "ad", "minim", "veniam", "quis", "nostrud", "exercitation", 
-    "ullamco", "laboris", "nisi", "ut", "aliquip", "ex", "ea", "commodo", "consequat", 
-    "duis", "aute", "irure", "dolor", "in", "reprehenderit", "in", "voluptate", "velit", 
-    "esse", "cillum", "dolore", "eu", "fugiat", "nulla", "pariatur", "excepteur", "sint", 
-    "occaecat", "cupidatat", "non", "proident", "sunt", "in", "culpa", "qui", "officia", 
-    "deserunt", "mollit", "anim", "id", "est", "laborum"
-  ];
-
-  const generateText = () => {
-    let result = "";
+  const generateText = async () => {
+    setIsLoading(true);
+    setError("");
     
-    for (let i = 0; i < paragraphs; i++) {
-      let paragraph = "";
-      
-      // First sentence of each paragraph starts with "Lorem ipsum dolor sit amet"
-      if (i === 0) {
-        paragraph = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. ";
-      } else {
-        paragraph = capitalizeFirstLetter(getRandomWord()) + " ";
+    try {
+      const response = await fetch('/api/lorem-ipsum-generator', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          paragraphs,
+          wordsPerParagraph,
+          includeHtml: includeHTML,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to generate lorem ipsum text');
       }
-      
-      // Generate the rest of the paragraph
-      const wordsToGenerate = i === 0 ? wordsPerParagraph - 5 : wordsPerParagraph;
-      
-      for (let j = 0; j < wordsToGenerate; j++) {
-        paragraph += getRandomWord();
-        
-        // Add period at the end of sentences (roughly every 8-15 words)
-        if (j > 0 && j < wordsToGenerate - 1 && j % getRandomInt(8, 15) === 0) {
-          paragraph += ". " + capitalizeFirstLetter(getRandomWord()) + " ";
-        } else if (j < wordsToGenerate - 1) {
-          paragraph += " ";
-        }
-      }
-      
-      // Ensure paragraph ends with a period
-      if (!paragraph.endsWith(". ")) {
-        paragraph = paragraph.trim() + ".";
-      }
-      
-      if (includeHTML) {
-        result += `<p>${paragraph}</p>${i < paragraphs - 1 ? '\n\n' : ''}`;
-      } else {
-        result += paragraph + (i < paragraphs - 1 ? '\n\n' : '');
-      }
+
+      const data = await response.json();
+      setGeneratedText(data.data.text);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred');
+    } finally {
+      setIsLoading(false);
     }
-    
-    setGeneratedText(result);
-  };
-
-  const getRandomWord = () => {
-    return loremWords[Math.floor(Math.random() * loremWords.length)];
-  };
-
-  const getRandomInt = (min: number, max: number) => {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
-  };
-
-  const capitalizeFirstLetter = (string: string) => {
-    return string.charAt(0).toUpperCase() + string.slice(1);
   };
 
   const copyToClipboard = () => {
@@ -143,10 +110,17 @@ export default function LoremIpsumGenerator() {
           
           <button
             onClick={generateText}
-            className="mt-4 w-full px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+            disabled={isLoading}
+            className="mt-4 w-full px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Generate Lorem Ipsum
+            {isLoading ? "Generating..." : "Generate Lorem Ipsum"}
           </button>
+          
+          {error && (
+            <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-md">
+              <p className="text-sm text-red-600">{error}</p>
+            </div>
+          )}
         </div>
         
         {generatedText && (
