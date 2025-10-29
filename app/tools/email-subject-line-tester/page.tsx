@@ -14,86 +14,45 @@ interface SubjectLineScore {
   suggestions: string[];
 }
 
+interface ApiResponse {
+  subject: string;
+  metrics: {
+    length: number;
+    wordCount: number;
+    hasPersonalization: boolean;
+    hasEmoji: boolean;
+    spamTriggerWords: string[];
+    hasAllCaps: boolean;
+    hasExcessivePunctuation: boolean;
+  };
+  score: number;
+  rating: string;
+  suggestions: string[];
+}
+
 export default function EmailSubjectLineTester() {
   const [subjectLine, setSubjectLine] = useState<string>("");
   const [subjectLineB, setSubjectLineB] = useState<string>("");
   const [results, setResults] = useState<SubjectLineScore | null>(null);
   const [resultsB, setResultsB] = useState<SubjectLineScore | null>(null);
   const [showComparison, setShowComparison] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string>("");
 
-  // Common spam trigger words
-  const spamTriggerWords = [
-    "free", "guarantee", "guaranteed", "no risk", "winner", "won", "winning",
-    "congratulations", "selected", "cash", "prize", "urgent", "act now",
-    "limited time", "offer", "special", "discount", "save", "best price",
-    "100%", "buy", "clearance", "deal", "direct", "fantastic", "incredible",
-    "lowest price", "money", "now", "order", "promise", "purchase", "risk-free",
-    "satisfaction", "success", "unlimited", "what are you waiting for", "while supplies last",
-    "call now", "click here", "click below", "do it today", "order now", "apply now",
-    "buy direct", "cancel", "copy", "earn", "fast cash", "for free", "hidden",
-    "investment", "no catch", "no fees", "no obligation", "no purchase necessary",
-    "no strings attached", "opportunity", "passwords", "rates", "refinance",
-    "removal", "reverses", "sample", "satisfaction", "supplies", "take action",
-    "trial", "unlimited", "win", "you have been selected"
-  ];
-
-  // Analyze subject line
-  const analyzeSubjectLine = (subject: string): SubjectLineScore => {
-    // Check length
-    const length = subject.length;
-    let lengthStatus: "good" | "warning" | "bad" = "good";
+  // Convert API response to frontend format
+  const convertApiResponse = (apiResponse: ApiResponse): SubjectLineScore => {
+    const { metrics, score, suggestions } = apiResponse;
     
-    if (length < 20) {
+    // Calculate spam score based on spam trigger words
+    const spamScore = Math.min(100, metrics.spamTriggerWords.length * 20);
+    
+    // Determine length status
+    let lengthStatus: "good" | "warning" | "bad" = "good";
+    if (metrics.length < 20) {
       lengthStatus = "warning";
-    } else if (length > 60) {
+    } else if (metrics.length > 70) {
       lengthStatus = "bad";
     }
-    
-    // Check for spam words
-    const words = subject.toLowerCase().split(/\s+/);
-    const spamWords = words.filter(word => 
-      spamTriggerWords.some(spamWord => 
-        spamWord.includes(" ") 
-          ? subject.toLowerCase().includes(spamWord) 
-          : word === spamWord
-      )
-    );
-    
-    // Calculate spam score (0-100)
-    const spamScore = Math.min(100, Math.round((spamWords.length / words.length) * 100) + (spamWords.length * 10));
-    
-    // Calculate overall score (0-100)
-    let score = 100;
-    
-    // Deduct for spam words
-    score -= spamScore * 0.5;
-    
-    // Deduct for length issues
-    if (lengthStatus === "warning") {
-      score -= 10;
-    } else if (lengthStatus === "bad") {
-      score -= 20;
-    }
-    
-    // Deduct for ALL CAPS
-    if (subject === subject.toUpperCase() && subject.length > 10) {
-      score -= 15;
-    }
-    
-    // Deduct for excessive punctuation
-    const exclamationCount = (subject.match(/!/g) || []).length;
-    const questionCount = (subject.match(/\?/g) || []).length;
-    
-    if (exclamationCount > 1) {
-      score -= exclamationCount * 5;
-    }
-    
-    if (questionCount > 1) {
-      score -= questionCount * 3;
-    }
-    
-    // Ensure score is between 0-100
-    score = Math.max(0, Math.min(100, Math.round(score)));
     
     // Estimate open rate based on score
     let openRate: string;
@@ -107,58 +66,58 @@ export default function EmailSubjectLineTester() {
       openRate = `${5 + Math.round(score / 10)}%`;
     }
     
-    // Generate suggestions
-    const suggestions: string[] = [];
-    
-    if (spamWords.length > 0) {
-      suggestions.push(`Consider removing spam trigger words: ${spamWords.join(", ")}`);
-    }
-    
-    if (lengthStatus === "warning" && length < 20) {
-      suggestions.push("Subject line is too short. Aim for 30-50 characters for optimal open rates.");
-    } else if (lengthStatus === "bad" && length > 60) {
-      suggestions.push("Subject line is too long. Keep it under 60 characters to prevent truncation in email clients.");
-    }
-    
-    if (subject === subject.toUpperCase() && subject.length > 10) {
-      suggestions.push("Avoid using ALL CAPS as it may trigger spam filters and appears like shouting.");
-    }
-    
-    if (exclamationCount > 1) {
-      suggestions.push("Reduce the number of exclamation marks to avoid triggering spam filters.");
-    }
-    
-    if (!subject.match(/[0-9]/)) {
-      suggestions.push("Consider adding a number to increase open rates (e.g., '5 ways to...' or '3 tips for...').");
-    }
-    
-    if (!subject.toLowerCase().includes("you") && !subject.toLowerCase().includes("your")) {
-      suggestions.push("Add personalization by using words like 'you' or 'your' to increase engagement.");
-    }
-    
     return {
       score,
       openRate,
       spamScore,
-      spamWords,
-      length,
+      spamWords: metrics.spamTriggerWords,
+      length: metrics.length,
       lengthStatus,
       suggestions
     };
   };
 
+  // Analyze subject line using API
+  const analyzeSubjectLine = async (subject: string): Promise<SubjectLineScore> => {
+    const response = await fetch('/api/email-subject-line-tester', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ subject }),
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to analyze subject line');
+    }
+
+    const data = await response.json();
+    return convertApiResponse(data.data);
+  };
+
   // Test subject line
-  const testSubjectLine = () => {
+  const testSubjectLine = async () => {
     if (!subjectLine.trim()) return;
     
-    const results = analyzeSubjectLine(subjectLine);
-    setResults(results);
+    setLoading(true);
+    setError("");
     
-    if (showComparison && subjectLineB.trim()) {
-      const resultsB = analyzeSubjectLine(subjectLineB);
-      setResultsB(resultsB);
-    } else {
+    try {
+      const results = await analyzeSubjectLine(subjectLine);
+      setResults(results);
+      
+      if (showComparison && subjectLineB.trim()) {
+        const resultsB = await analyzeSubjectLine(subjectLineB);
+        setResultsB(resultsB);
+      } else {
+        setResultsB(null);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred while analyzing the subject line');
+      setResults(null);
       setResultsB(null);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -172,7 +131,7 @@ export default function EmailSubjectLineTester() {
   };
 
   // Generate alternative subject line
-  const generateAlternative = () => {
+  const generateAlternative = async () => {
     if (!subjectLine.trim()) return;
     
     // Simple transformations for demo purposes
@@ -196,9 +155,25 @@ export default function EmailSubjectLineTester() {
     setSubjectLineB(alternative);
     setShowComparison(true);
     
-    // Analyze both subject lines
-    setResults(analyzeSubjectLine(subjectLine));
-    setResultsB(analyzeSubjectLine(alternative));
+    // Analyze both subject lines using API
+    setLoading(true);
+    setError("");
+    
+    try {
+      const [resultsA, resultsB] = await Promise.all([
+        analyzeSubjectLine(subjectLine),
+        analyzeSubjectLine(alternative)
+      ]);
+      
+      setResults(resultsA);
+      setResultsB(resultsB);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred while analyzing the subject lines');
+      setResults(null);
+      setResultsB(null);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -276,12 +251,27 @@ export default function EmailSubjectLineTester() {
         <div className="flex justify-center">
           <button
             onClick={testSubjectLine}
-            disabled={!subjectLine.trim() || (showComparison && !subjectLineB.trim())}
+            disabled={!subjectLine.trim() || (showComparison && !subjectLineB.trim()) || loading}
             className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-blue-300"
           >
-            Test Subject Line{showComparison ? "s" : ""}
+            {loading ? "Analyzing..." : `Test Subject Line${showComparison ? "s" : ""}`}
           </button>
         </div>
+
+        {/* Error Message */}
+        {error && (
+          <div className="bg-red-50 border border-red-200 rounded-md p-4">
+            <div className="flex">
+              <AlertTriangle className="h-5 w-5 text-red-400" />
+              <div className="ml-3">
+                <h3 className="text-sm font-medium text-red-800">Error</h3>
+                <div className="mt-2 text-sm text-red-700">
+                  <p>{error}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Results Section */}
         {results && (

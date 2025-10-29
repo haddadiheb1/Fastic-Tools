@@ -24,65 +24,40 @@ export default function MetaTagGenerator() {
 
   const [generatedCode, setGeneratedCode] = useState("");
   const [copied, setCopied] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   const handleInputChange = (field: string, value: string) => {
     setMetaData({ ...metaData, [field]: value });
   };
 
-  const generateMetaTags = () => {
-    let code = "";
+  const generateMetaTags = async () => {
+    if (!metaData.title.trim()) return;
 
-    // Basic meta tags
-    if (metaData.title) {
-      code += `<title>${metaData.title}</title>\n`;
-      code += `<meta name="title" content="${metaData.title}">\n`;
-    }
-    if (metaData.description) {
-      code += `<meta name="description" content="${metaData.description}">\n`;
-    }
-    if (metaData.keywords) {
-      code += `<meta name="keywords" content="${metaData.keywords}">\n`;
-    }
-    if (metaData.author) {
-      code += `<meta name="author" content="${metaData.author}">\n`;
-    }
-    if (metaData.viewport) {
-      code += `<meta name="viewport" content="${metaData.viewport}">\n`;
-    }
-    if (metaData.robots) {
-      code += `<meta name="robots" content="${metaData.robots}">\n`;
-    }
+    setLoading(true);
+    setError("");
+    
+    try {
+      const response = await fetch("/api/meta-tag-generator", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(metaData),
+      });
 
-    // Open Graph meta tags
-    if (metaData.ogTitle || metaData.title) {
-      code += `<meta property="og:title" content="${metaData.ogTitle || metaData.title}">\n`;
-    }
-    if (metaData.ogDescription || metaData.description) {
-      code += `<meta property="og:description" content="${metaData.ogDescription || metaData.description}">\n`;
-    }
-    if (metaData.ogImage) {
-      code += `<meta property="og:image" content="${metaData.ogImage}">\n`;
-    }
-    if (metaData.ogUrl) {
-      code += `<meta property="og:url" content="${metaData.ogUrl}">\n`;
-    }
-    code += `<meta property="og:type" content="website">\n`;
+      const data = await response.json();
 
-    // Twitter meta tags
-    if (metaData.twitterCard) {
-      code += `<meta name="twitter:card" content="${metaData.twitterCard}">\n`;
-    }
-    if (metaData.twitterTitle || metaData.ogTitle || metaData.title) {
-      code += `<meta name="twitter:title" content="${metaData.twitterTitle || metaData.ogTitle || metaData.title}">\n`;
-    }
-    if (metaData.twitterDescription || metaData.ogDescription || metaData.description) {
-      code += `<meta name="twitter:description" content="${metaData.twitterDescription || metaData.ogDescription || metaData.description}">\n`;
-    }
-    if (metaData.twitterImage || metaData.ogImage) {
-      code += `<meta name="twitter:image" content="${metaData.twitterImage || metaData.ogImage}">\n`;
-    }
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to generate meta tags");
+      }
 
-    setGeneratedCode(code);
+      setGeneratedCode(data.metaTags.metaTagsString);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "An error occurred");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const copyToClipboard = () => {
@@ -307,12 +282,25 @@ export default function MetaTagGenerator() {
         <div className="flex justify-center">
           <button
             onClick={generateMetaTags}
-            disabled={!metaData.title}
+            disabled={!metaData.title || loading}
             className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-gray-400 disabled:cursor-not-allowed"
           >
-            Generate Meta Tags
+            {loading ? "Generating..." : "Generate Meta Tags"}
           </button>
         </div>
+
+        {error && (
+          <div className="bg-red-50 border border-red-200 rounded-md p-4">
+            <div className="flex">
+              <div className="ml-3">
+                <h3 className="text-sm font-medium text-red-800">Error</h3>
+                <div className="mt-2 text-sm text-red-700">
+                  <p>{error}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {generatedCode && (
           <div className="bg-gray-50 p-6 rounded-lg border border-gray-200">
