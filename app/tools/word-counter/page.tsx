@@ -4,34 +4,67 @@ import { FileText } from "lucide-react";
 import ToolLayout from "@/app/components/ToolLayout";
 import { useState, useEffect } from "react";
 
+interface WordCountStats {
+  characters: number;
+  charactersNoSpaces: number;
+  words: number;
+  sentences: number;
+  paragraphs: number;
+  lines: number;
+  readingTimeMinutes: number;
+  syllables: number;
+  readingLevel: {
+    fleschReadingEase: number;
+    fleschKincaidGrade: number;
+    automatedReadabilityIndex: number;
+  };
+}
+
 export default function WordCounter() {
   const [text, setText] = useState("");
-  const [stats, setStats] = useState({
-    characters: 0,
-    charactersNoSpaces: 0,
-    words: 0,
-    sentences: 0,
-    paragraphs: 0,
-    readingTime: 0,
-  });
+  const [stats, setStats] = useState<WordCountStats | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const characters = text.length;
-    const charactersNoSpaces = text.replace(/\s/g, "").length;
-    const words = text.trim() === "" ? 0 : text.trim().split(/\s+/).length;
-    const sentences = text.trim() === "" ? 0 : text.split(/[.!?]+/).filter(Boolean).length;
-    const paragraphs = text.trim() === "" ? 0 : text.split(/\n+/).filter(s => s.trim().length > 0).length;
-    const readingTime = Math.ceil(words / 225); // Average reading speed: 225 words per minute
+  const analyzeText = async (inputText: string = text) => {
+    if (!inputText.trim()) {
+      setStats(null);
+      return;
+    }
 
-    setStats({
-      characters,
-      charactersNoSpaces,
-      words,
-      sentences,
-      paragraphs,
-      readingTime,
-    });
-  }, [text]);
+    setIsAnalyzing(true);
+    setError(null);
+
+    try {
+      console.log('Making API call with text:', inputText);
+      const response = await fetch('/api/word-counter', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ text: inputText }),
+      });
+
+      console.log('API response status:', response.status);
+      
+      if (!response.ok) {
+        throw new Error('Failed to analyze text');
+      }
+
+      const data = await response.json();
+      console.log('API response data:', data);
+      setStats(data.data.counts);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred');
+      setStats(null);
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const handleCountWords = () => {
+    analyzeText(text);
+  };
 
   return (
     <ToolLayout
@@ -53,39 +86,94 @@ export default function WordCounter() {
             className="block w-full rounded-md border border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-3"
             placeholder="Type or paste your text here..."
           ></textarea>
-        </div>
-
-        <div className="bg-gray-50 rounded-lg p-4">
-          <h3 className="text-lg font-medium text-gray-900 mb-3">Text Statistics</h3>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-            <div className="bg-white p-3 rounded-md shadow-sm">
-              <p className="text-sm text-gray-500">Characters</p>
-              <p className="text-2xl font-bold text-blue-600">{stats.characters}</p>
-            </div>
-            <div className="bg-white p-3 rounded-md shadow-sm">
-              <p className="text-sm text-gray-500">Characters (no spaces)</p>
-              <p className="text-2xl font-bold text-blue-600">{stats.charactersNoSpaces}</p>
-            </div>
-            <div className="bg-white p-3 rounded-md shadow-sm">
-              <p className="text-sm text-gray-500">Words</p>
-              <p className="text-2xl font-bold text-blue-600">{stats.words}</p>
-            </div>
-            <div className="bg-white p-3 rounded-md shadow-sm">
-              <p className="text-sm text-gray-500">Sentences</p>
-              <p className="text-2xl font-bold text-blue-600">{stats.sentences}</p>
-            </div>
-            <div className="bg-white p-3 rounded-md shadow-sm">
-              <p className="text-sm text-gray-500">Paragraphs</p>
-              <p className="text-2xl font-bold text-blue-600">{stats.paragraphs}</p>
-            </div>
-            <div className="bg-white p-3 rounded-md shadow-sm">
-              <p className="text-sm text-gray-500">Reading Time</p>
-              <p className="text-2xl font-bold text-blue-600">
-                {stats.readingTime} {stats.readingTime === 1 ? "minute" : "minutes"}
-              </p>
-            </div>
+          <div className="mt-3">
+            <button
+              onClick={handleCountWords}
+              disabled={!text.trim() || isAnalyzing}
+              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isAnalyzing ? 'Counting...' : 'Count Words'}
+            </button>
           </div>
         </div>
+
+        {error && (
+          <div className="bg-red-50 border border-red-200 rounded-md p-4">
+            <p className="text-red-800">{error}</p>
+          </div>
+        )}
+
+        {isAnalyzing && (
+          <div className="bg-blue-50 border border-blue-200 rounded-md p-4">
+            <p className="text-blue-800">Analyzing text...</p>
+          </div>
+        )}
+
+        {stats && (
+          <div className="bg-gray-50 rounded-lg p-4">
+            <h3 className="text-lg font-medium text-gray-900 mb-3">Text Statistics</h3>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              <div className="bg-white p-3 rounded-md shadow-sm">
+                <p className="text-sm text-gray-500">Characters</p>
+                <p className="text-2xl font-bold text-blue-600">{stats.characters}</p>
+              </div>
+              <div className="bg-white p-3 rounded-md shadow-sm">
+                <p className="text-sm text-gray-500">Characters (no spaces)</p>
+                <p className="text-2xl font-bold text-blue-600">{stats.charactersNoSpaces}</p>
+              </div>
+              <div className="bg-white p-3 rounded-md shadow-sm">
+                <p className="text-sm text-gray-500">Words</p>
+                <p className="text-2xl font-bold text-blue-600">{stats.words}</p>
+              </div>
+              <div className="bg-white p-3 rounded-md shadow-sm">
+                <p className="text-sm text-gray-500">Sentences</p>
+                <p className="text-2xl font-bold text-blue-600">{stats.sentences}</p>
+              </div>
+              <div className="bg-white p-3 rounded-md shadow-sm">
+                <p className="text-sm text-gray-500">Paragraphs</p>
+                <p className="text-2xl font-bold text-blue-600">{stats.paragraphs}</p>
+              </div>
+              <div className="bg-white p-3 rounded-md shadow-sm">
+                <p className="text-sm text-gray-500">Lines</p>
+                <p className="text-2xl font-bold text-blue-600">{stats.lines}</p>
+              </div>
+              <div className="bg-white p-3 rounded-md shadow-sm">
+                <p className="text-sm text-gray-500">Reading Time</p>
+                <p className="text-2xl font-bold text-blue-600">
+                  {stats.readingTimeMinutes} {stats.readingTimeMinutes === 1 ? "minute" : "minutes"}
+                </p>
+              </div>
+              <div className="bg-white p-3 rounded-md shadow-sm">
+                <p className="text-sm text-gray-500">Syllables</p>
+                <p className="text-2xl font-bold text-blue-600">{stats.syllables}</p>
+              </div>
+            </div>
+
+            {/* Reading Level Analysis */}
+            <div className="mt-6">
+              <h4 className="text-md font-medium text-gray-900 mb-3">Reading Level Analysis</h4>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-white p-3 rounded-md shadow-sm">
+                  <p className="text-sm text-gray-500">Flesch Reading Ease</p>
+                  <p className="text-xl font-bold text-green-600">{stats.readingLevel.fleschReadingEase}</p>
+                  <p className="text-xs text-gray-400">
+                    {getReadingEaseLevel(stats.readingLevel.fleschReadingEase)}
+                  </p>
+                </div>
+                <div className="bg-white p-3 rounded-md shadow-sm">
+                  <p className="text-sm text-gray-500">Flesch-Kincaid Grade</p>
+                  <p className="text-xl font-bold text-green-600">{stats.readingLevel.fleschKincaidGrade}</p>
+                  <p className="text-xs text-gray-400">Grade level</p>
+                </div>
+                <div className="bg-white p-3 rounded-md shadow-sm">
+                  <p className="text-sm text-gray-500">Automated Readability Index</p>
+                  <p className="text-xl font-bold text-green-600">{stats.readingLevel.automatedReadabilityIndex}</p>
+                  <p className="text-xs text-gray-400">Grade level</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="bg-blue-50 p-4 rounded-md">
           <h3 className="text-lg font-medium text-blue-800 mb-2">Tips for Better Writing</h3>
@@ -100,4 +188,14 @@ export default function WordCounter() {
       </div>
     </ToolLayout>
   );
+}
+
+function getReadingEaseLevel(score: number): string {
+  if (score >= 90) return "Very Easy";
+  if (score >= 80) return "Easy";
+  if (score >= 70) return "Fairly Easy";
+  if (score >= 60) return "Standard";
+  if (score >= 50) return "Fairly Difficult";
+  if (score >= 30) return "Difficult";
+  return "Very Difficult";
 }
