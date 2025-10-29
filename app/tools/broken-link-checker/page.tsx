@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import { Link, AlertCircle, Download, Loader2 } from "lucide-react";
-import { useState } from "react";
-import ToolLayout from "@/app/components/ToolLayout";
+import { useState } from 'react';
+import { Loader2, Plus, Trash2, Download, CheckCircle, XCircle, AlertCircle, Link } from 'lucide-react';
+import ToolLayout from '@/app/components/ToolLayout';
 
-interface LinkStatus {
+interface UrlResult {
   url: string;
   status: number | null;
   statusText: string;
@@ -14,288 +14,268 @@ interface LinkStatus {
 }
 
 export default function BrokenLinkChecker() {
-  const [urls, setUrls] = useState<string>("");
-  const [results, setResults] = useState<LinkStatus[]>([]);
-  const [isChecking, setIsChecking] = useState<boolean>(false);
-  const [progress, setProgress] = useState<number>(0);
+  const [urls, setUrls] = useState<string[]>(['']);
+  const [results, setResults] = useState<UrlResult[]>([]);
+  const [isChecking, setIsChecking] = useState(false);
+  const [progress, setProgress] = useState(0);
 
-  // Check a single URL
-  const checkUrl = async (url: string): Promise<LinkStatus> => {
-    try {
-      // Ensure URL has protocol
-      let formattedUrl = url.trim();
-      if (!formattedUrl.startsWith("http://") && !formattedUrl.startsWith("https://")) {
-        formattedUrl = "https://" + formattedUrl;
-      }
+  const addUrl = () => {
+    setUrls([...urls, '']);
+  };
 
-      // Use a proxy or CORS-anywhere service in a real implementation
-      // For demo purposes, we'll simulate responses
-      const randomStatuses = [200, 200, 200, 200, 301, 302, 404, 500];
-      const randomStatus = randomStatuses[Math.floor(Math.random() * randomStatuses.length)];
-      
-      // Simulate network delay
-      await new Promise(resolve => setTimeout(resolve, 500 + Math.random() * 1000));
-      
-      let statusText = "";
-      let isValid = false;
-      
-      switch (randomStatus) {
-        case 200:
-          statusText = "OK";
-          isValid = true;
-          break;
-        case 301:
-          statusText = "Moved Permanently";
-          isValid = true;
-          break;
-        case 302:
-          statusText = "Found (Redirect)";
-          isValid = true;
-          break;
-        case 404:
-          statusText = "Not Found";
-          isValid = false;
-          break;
-        case 500:
-          statusText = "Server Error";
-          isValid = false;
-          break;
-        default:
-          statusText = "Unknown";
-          isValid = false;
-      }
-
-      return {
-        url: formattedUrl,
-        status: randomStatus,
-        statusText,
-        isValid,
-        checked: true
-      };
-    } catch (error) {
-      return {
-        url,
-        status: null,
-        statusText: "Error",
-        isValid: false,
-        errorMessage: error instanceof Error ? error.message : "Unknown error",
-        checked: true
-      };
+  const removeUrl = (index: number) => {
+    if (urls.length > 1) {
+      const newUrls = urls.filter((_, i) => i !== index);
+      setUrls(newUrls);
     }
   };
 
-  // Check all URLs
-  const checkAllUrls = async () => {
-    if (!urls.trim()) return;
+  const updateUrl = (index: number, value: string) => {
+    const newUrls = [...urls];
+    newUrls[index] = value;
+    setUrls(newUrls);
+  };
+
+  const checkUrls = async () => {
+    const validUrls = urls.filter(url => url.trim() !== '');
     
+    if (validUrls.length === 0) {
+      alert('Please enter at least one URL to check');
+      return;
+    }
+
     setIsChecking(true);
     setProgress(0);
-    
-    const urlList = urls
-      .split("\n")
-      .map(url => url.trim())
-      .filter(url => url !== "");
-    
-    const initialResults: LinkStatus[] = urlList.map(url => ({
-      url,
-      status: null,
-      statusText: "Pending",
-      isValid: false,
-      checked: false
-    }));
-    
-    setResults(initialResults);
-    
-    const checkedResults: LinkStatus[] = [];
-    
-    for (let i = 0; i < urlList.length; i++) {
-      const result = await checkUrl(urlList[i]);
-      checkedResults.push(result);
+    setResults([]);
+
+    try {
+      const response = await fetch('/api/broken-link-checker', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ urls: validUrls }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to check URLs');
+      }
+
+      const data = await response.json();
+      const results = data.data?.results || [];
+      setResults(results);
       
-      // Update progress
-      setProgress(Math.round(((i + 1) / urlList.length) * 100));
-      setResults([...checkedResults, ...initialResults.slice(i + 1)]);
+      const brokenCount = results.filter((result: UrlResult) => !result.isValid).length;
+      const totalCount = results.length;
+      
+      if (brokenCount === 0) {
+        console.log(`All ${totalCount} URLs are working correctly!`);
+      } else {
+        console.log(`Found ${brokenCount} broken link${brokenCount > 1 ? 's' : ''} out of ${totalCount} URLs`);
+      }
+    } catch (error) {
+      console.error('Error checking URLs:', error);
+      alert(error instanceof Error ? error.message : 'Failed to check URLs');
+    } finally {
+      setIsChecking(false);
+      setProgress(0);
     }
-    
-    setIsChecking(false);
   };
 
-  // Export results as CSV
-  const exportResults = () => {
-    if (results.length === 0) return;
-    
-    const csvContent = [
-      "URL,Status Code,Status Text,Valid",
-      ...results.map(result => 
-        `"${result.url}",${result.status || ""},${result.statusText},${result.isValid}`
-      )
-    ].join("\n");
-    
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", "broken-links-report.csv");
-    link.style.visibility = "hidden";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  // Clear all results
-  const clearResults = () => {
-    setUrls("");
+  const clearAll = () => {
+    setUrls(['']);
     setResults([]);
     setProgress(0);
+  };
+
+  const exportResults = () => {
+    if (results.length === 0) {
+      alert('No results to export');
+      return;
+    }
+
+    const csvContent = [
+      ['URL', 'Status Code', 'Status Text', 'Valid', 'Error Message'].join(','),
+      ...results.map(result => [
+        result.url,
+        result.status || 'N/A',
+        result.statusText,
+        result.isValid ? 'Yes' : 'No',
+        result.errorMessage || ''
+      ].join(','))
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `broken-links-report-${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    
+    console.log('Results exported successfully');
+  };
+
+  const getStatusIcon = (result: UrlResult) => {
+    if (!result.checked) return null;
+    
+    if (result.isValid) {
+      return <CheckCircle className="h-4 w-4 text-green-500" />;
+    } else {
+      return <XCircle className="h-4 w-4 text-red-500" />;
+    }
+  };
+
+  const getStatusBadge = (result: UrlResult) => {
+    if (!result.checked) return null;
+    
+    if (result.isValid) {
+      return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Working</span>;
+    } else {
+      return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">Broken</span>;
+    }
   };
 
   return (
     <ToolLayout
       title="Broken Link Checker"
-      description="Validate URLs and identify broken links on your website"
+      description="Check multiple URLs to identify broken links and ensure your website's integrity."
       icon={Link}
-      gradient="from-red-500 to-orange-500"
+      gradient="from-red-500 to-pink-500"
     >
       <div className="space-y-6">
-        {/* URL Input */}
-        <div>
-          <label htmlFor="urls" className="block text-sm font-medium text-gray-700 mb-1">
-            Enter URLs (one per line)
-          </label>
-          <textarea
-            id="urls"
-            rows={5}
-            className="block w-full rounded-md border border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2"
-            placeholder="https://example.com/page1&#10;https://example.com/page2&#10;https://example.com/page3"
-            value={urls}
-            onChange={(e) => setUrls(e.target.value)}
-            disabled={isChecking}
-          />
+        {/* URL Input Section */}
+        <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+          <h3 className="text-lg font-medium text-gray-900 mb-2">URLs to Check</h3>
+          <p className="text-gray-600 mb-4">
+            Enter the URLs you want to check for broken links. You can add multiple URLs.
+          </p>
+          
+          <div className="space-y-4">
+            {urls.map((url, index) => (
+              <div key={index} className="flex gap-2">
+                <input
+                  type="url"
+                  placeholder="https://example.com"
+                  value={url}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateUrl(index, e.target.value)}
+                  className="flex-1 block w-full rounded-md border border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2"
+                />
+                {urls.length > 1 && (
+                  <button
+                    onClick={() => removeUrl(index)}
+                    disabled={isChecking}
+                    className="inline-flex items-center px-3 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            ))}
+            
+            <div className="flex gap-2">
+              <button
+                onClick={addUrl}
+                disabled={isChecking}
+                className="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+              >
+                <Plus className="h-4 w-4" />
+                Add URL
+              </button>
+              
+              <button
+                onClick={checkUrls}
+                disabled={isChecking || urls.every(url => url.trim() === '')}
+                className="inline-flex items-center gap-2 px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+              >
+                {isChecking ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Checking...
+                  </>
+                ) : (
+                  'Check URLs'
+                )}
+              </button>
+              
+              {results.length > 0 && (
+                <>
+                  <button
+                    onClick={exportResults}
+                    disabled={isChecking}
+                    className="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+                  >
+                    <Download className="h-4 w-4" />
+                    Export CSV
+                  </button>
+                  
+                  <button
+                    onClick={clearAll}
+                    disabled={isChecking}
+                    className="inline-flex items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+                  >
+                    Clear All
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex flex-wrap gap-3">
-          <button
-            onClick={checkAllUrls}
-            disabled={isChecking || !urls.trim()}
-            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-blue-300"
-          >
-            {isChecking ? (
-              <>
-                <Loader2 className="animate-spin mr-2 h-4 w-4" />
-                Checking... {progress}%
-              </>
-            ) : (
-              "Check Links"
-            )}
-          </button>
-          
-          <button
-            onClick={exportResults}
-            disabled={results.length === 0 || isChecking}
-            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:bg-green-300"
-          >
-            <Download className="mr-2 h-4 w-4" />
-            Export CSV
-          </button>
-          
-          <button
-            onClick={clearResults}
-            disabled={results.length === 0 && !urls.trim()}
-            className="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-400"
-          >
-            Clear All
-          </button>
-        </div>
-
-        {/* Results Table */}
+        {/* Results Section */}
         {results.length > 0 && (
-          <div className="mt-6">
-            <h3 className="text-lg font-medium text-gray-900 mb-3">Results</h3>
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      URL
-                    </th>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Status
-                    </th>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Status Text
-                    </th>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Valid
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {results.map((result, index) => (
-                    <tr key={index}>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 max-w-xs truncate">
-                        {result.url}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {result.checked ? result.status || "Error" : "Pending..."}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {result.statusText}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        {result.checked ? (
-                          result.isValid ? (
-                            <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-                              Valid
-                            </span>
-                          ) : (
-                            <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
-                              Invalid
-                            </span>
-                          )
-                        ) : (
-                          <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
-                            Checking...
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+            <h3 className="text-lg font-medium text-gray-900 mb-2">Results</h3>
+            <p className="text-gray-600 mb-4">
+              Link checking results for {results.length} URL{results.length > 1 ? 's' : ''}
+            </p>
+            
+            <div className="space-y-3">
+              {results.map((result, index) => (
+                <div
+                  key={index}
+                  className="flex items-center justify-between p-3 border rounded-lg"
+                >
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    {getStatusIcon(result)}
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{result.url}</p>
+                      {result.errorMessage && (
+                        <p className="text-sm text-red-600">{result.errorMessage}</p>
+                      )}
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center gap-3">
+                    {result.status && (
+                      <span className="text-sm text-gray-500">
+                        {result.status}
+                      </span>
+                    )}
+                    {getStatusBadge(result)}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
 
         {/* Tips Section */}
-        <div className="bg-blue-50 p-4 rounded-md">
-          <h3 className="text-lg font-medium text-blue-800 mb-2">Link Checking Tips</h3>
-          <ul className="list-disc pl-5 text-blue-700 space-y-1">
-            <li>Regularly check for broken links to maintain good user experience</li>
-            <li>Prioritize fixing links in high-traffic pages</li>
-            <li>Set up 301 redirects for permanently moved pages</li>
-            <li>Consider implementing custom 404 pages with helpful navigation</li>
-            <li>Use the export feature to share reports with your team</li>
-            <li>For large websites, check links in batches to avoid timeouts</li>
+        <div className="bg-blue-50 p-6 rounded-lg">
+          <h3 className="text-lg font-medium text-blue-800 mb-2 flex items-center gap-2">
+            <AlertCircle className="h-5 w-5" />
+            Tips for Link Checking
+          </h3>
+          <ul className="space-y-2 text-sm text-blue-700">
+            <li>• Check your website's links regularly to maintain good user experience</li>
+            <li>• Fix broken links promptly to avoid negative SEO impact</li>
+            <li>• Consider setting up automated monitoring for critical pages</li>
+            <li>• Update or remove outdated links to external resources</li>
+            <li>• Use 301 redirects when moving content to new URLs</li>
           </ul>
-        </div>
-
-        {/* Note about simulation */}
-        <div className="bg-yellow-50 p-4 rounded-md">
-          <div className="flex">
-            <div className="flex-shrink-0">
-              <AlertCircle className="h-5 w-5 text-yellow-400" aria-hidden="true" />
-            </div>
-            <div className="ml-3">
-              <h3 className="text-sm font-medium text-yellow-800">Demo Mode</h3>
-              <div className="mt-2 text-sm text-yellow-700">
-                <p>
-                  This is a demonstration version that simulates HTTP responses. In a production environment, 
-                  this tool would make actual HTTP requests to verify link status.
-                </p>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
     </ToolLayout>

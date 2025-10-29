@@ -1,53 +1,82 @@
 "use client";
 
 import { Eye } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import ToolLayout from "@/app/components/ToolLayout";
+
+interface SerpPreviewData {
+  title: string;
+  description: string;
+  url: string;
+  displayUrl: string;
+  titleLength: number;
+  descriptionLength: number;
+  isTitleOptimal: boolean;
+  isDescriptionOptimal: boolean;
+}
 
 export default function SerpPreviewTool() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [url, setUrl] = useState("https://example.com");
-  const [titleCharCount, setTitleCharCount] = useState(0);
-  const [descriptionCharCount, setDescriptionCharCount] = useState(0);
-  const [titleStatus, setTitleStatus] = useState<"optimal" | "warning" | "danger">("optimal");
-  const [descriptionStatus, setDescriptionStatus] = useState<"optimal" | "warning" | "danger">("optimal");
+  const [previewData, setPreviewData] = useState<SerpPreviewData | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Update character counts and statuses when inputs change
-  useEffect(() => {
-    setTitleCharCount(title.length);
-    if (title.length === 0) {
-      setTitleStatus("optimal");
-    } else if (title.length < 30 || title.length > 60) {
-      setTitleStatus("danger");
-    } else if (title.length < 40 || title.length > 55) {
-      setTitleStatus("warning");
-    } else {
-      setTitleStatus("optimal");
+  // Generate SERP preview using API
+  const generatePreview = async () => {
+    if (!title.trim() || !description.trim() || !url.trim()) {
+      setError("Please fill in all fields");
+      return;
     }
-  }, [title]);
 
-  useEffect(() => {
-    setDescriptionCharCount(description.length);
-    if (description.length === 0) {
-      setDescriptionStatus("optimal");
-    } else if (description.length < 70 || description.length > 160) {
-      setDescriptionStatus("danger");
-    } else if (description.length < 110 || description.length > 150) {
-      setDescriptionStatus("warning");
-    } else {
-      setDescriptionStatus("optimal");
-    }
-  }, [description]);
+    setIsAnalyzing(true);
+    setError(null);
 
-  // Format URL for display
-  const formatUrl = (url: string): string => {
     try {
-      const urlObj = new URL(url);
-      return urlObj.hostname + urlObj.pathname;
-    } catch (e) {
-      return url;
+      const response = await fetch('/api/serp-preview', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: title.trim(),
+          description: description.trim(),
+          url: url.trim(),
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Failed to generate preview');
+      }
+
+      setPreviewData(result.data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred');
+    } finally {
+      setIsAnalyzing(false);
     }
+  };
+
+  // Get status based on optimization
+  const getTitleStatus = (): "optimal" | "warning" | "danger" => {
+    if (!previewData) return "optimal";
+    const length = previewData.titleLength;
+    if (length === 0) return "optimal";
+    if (length < 30 || length > 60) return "danger";
+    if (length < 40 || length > 55) return "warning";
+    return "optimal";
+  };
+
+  const getDescriptionStatus = (): "optimal" | "warning" | "danger" => {
+    if (!previewData) return "optimal";
+    const length = previewData.descriptionLength;
+    if (length === 0) return "optimal";
+    if (length < 70 || length > 160) return "danger";
+    if (length < 110 || length > 150) return "warning";
+    return "optimal";
   };
 
   // Get status color class
@@ -63,6 +92,9 @@ export default function SerpPreviewTool() {
         return "text-gray-600";
     }
   };
+
+  const titleStatus = getTitleStatus();
+  const descriptionStatus = getDescriptionStatus();
 
   return (
     <ToolLayout
@@ -85,17 +117,18 @@ export default function SerpPreviewTool() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className="block w-full rounded-md border border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-3"
-                placeholder="Enter your page title (50-60 characters recommended)"
-                maxLength={70}
+                placeholder="Enter your page title"
               />
-              <div className="flex justify-between text-sm">
-                <span className={getStatusColorClass(titleStatus)}>
-                  {titleCharCount} characters
-                </span>
-                <span className="text-gray-500">
-                  {titleStatus === "optimal" ? "Optimal length" : titleStatus === "warning" ? "Near optimal length" : "Not optimal length"}
-                </span>
-              </div>
+              {previewData && (
+                <div className="flex justify-between text-sm">
+                  <span className={getStatusColorClass(titleStatus)}>
+                    {previewData.titleLength} characters
+                  </span>
+                  <span className="text-gray-500">
+                    {titleStatus === "optimal" ? "Optimal length" : titleStatus === "warning" ? "Near optimal length" : "Not optimal length"}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -113,14 +146,16 @@ export default function SerpPreviewTool() {
                 rows={3}
                 maxLength={200}
               />
-              <div className="flex justify-between text-sm">
-                <span className={getStatusColorClass(descriptionStatus)}>
-                  {descriptionCharCount} characters
-                </span>
-                <span className="text-gray-500">
-                  {descriptionStatus === "optimal" ? "Optimal length" : descriptionStatus === "warning" ? "Near optimal length" : "Not optimal length"}
-                </span>
-              </div>
+              {previewData && (
+                <div className="flex justify-between text-sm">
+                  <span className={getStatusColorClass(descriptionStatus)}>
+                    {previewData.descriptionLength} characters
+                  </span>
+                  <span className="text-gray-500">
+                    {descriptionStatus === "optimal" ? "Optimal length" : descriptionStatus === "warning" ? "Near optimal length" : "Not optimal length"}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -137,37 +172,68 @@ export default function SerpPreviewTool() {
               placeholder="https://example.com/your-page"
             />
           </div>
+
+          <button
+            onClick={generatePreview}
+            disabled={isAnalyzing || !title.trim() || !description.trim() || !url.trim()}
+            className="w-full bg-gradient-to-r from-orange-500 to-amber-500 text-white py-3 px-4 rounded-md font-medium hover:from-orange-600 hover:to-amber-600 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            {isAnalyzing ? 'Generating Preview...' : 'Generate SERP Preview'}
+          </button>
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 rounded-md p-4">
+              <p className="text-red-800 text-sm">{error}</p>
+            </div>
+          )}
         </div>
 
         {/* Preview Section */}
-        <div className="space-y-4">
-          <h3 className="text-lg font-medium text-gray-900">SERP Preview</h3>
-          <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
-            <div className="space-y-1">
-              {title ? (
-                <h4 className="text-xl text-blue-700 font-medium line-clamp-1">{title}</h4>
-              ) : (
-                <h4 className="text-xl text-blue-700 font-medium opacity-50">Your Page Title Will Appear Here</h4>
-              )}
-              
-              <div className="text-green-800 text-sm">
-                {formatUrl(url)}
+        {previewData && (
+          <div className="space-y-4">
+            <h3 className="text-lg font-medium text-gray-900">SERP Preview</h3>
+            <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
+              <div className="space-y-1">
+                <h4 className="text-xl text-blue-700 font-medium line-clamp-1">
+                  {previewData.title}
+                </h4>
+                
+                <div className="text-green-800 text-sm">
+                  {previewData.displayUrl}
+                </div>
+                
+                <p className="text-sm text-gray-600 line-clamp-2">
+                  {previewData.description}
+                </p>
               </div>
-              
-              {description ? (
-                <p className="text-sm text-gray-600 line-clamp-2">{description}</p>
-              ) : (
-                <p className="text-sm text-gray-600 opacity-50">Your meta description will appear here. Make sure it's compelling and includes relevant keywords to improve click-through rates.</p>
-              )}
+            </div>
+
+            {/* Optimization Status */}
+            <div className="bg-gray-50 rounded-lg p-4">
+              <h4 className="text-md font-medium text-gray-900 mb-2">Optimization Status</h4>
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-sm text-gray-600">Title Length:</span>
+                  <span className={`text-sm font-medium ${getStatusColorClass(titleStatus)}`}>
+                    {previewData.isTitleOptimal ? '✓ Optimal' : '⚠ Needs optimization'}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-sm text-gray-600">Description Length:</span>
+                  <span className={`text-sm font-medium ${getStatusColorClass(descriptionStatus)}`}>
+                    {previewData.isDescriptionOptimal ? '✓ Optimal' : '⚠ Needs optimization'}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Tips Section */}
         <div className="bg-blue-50 p-4 rounded-md">
           <h3 className="text-lg font-medium text-blue-800 mb-2">SERP Optimization Tips</h3>
           <ul className="list-disc pl-5 text-blue-700 space-y-1">
-            <li>Keep titles between 50-60 characters to avoid truncation</li>
+            <li>Titles between 50-60 characters display fully in search results (longer titles may be truncated)</li>
             <li>Meta descriptions should be 120-150 characters for optimal display</li>
             <li>Include your primary keyword in both title and description</li>
             <li>Make your title compelling to improve click-through rates</li>
