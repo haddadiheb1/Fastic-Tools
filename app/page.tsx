@@ -130,6 +130,26 @@ const tools = [
   },
 ];
 
+// Category content mapping
+const categoryContent = {
+  all: {
+    title: "Powerful SEO Tools",
+    description: "Everything you need to optimize your website and improve your search engine rankings"
+  },
+  seo: {
+    title: "SEO Optimization Tools",
+    description: "Comprehensive SEO tools to boost your search engine rankings and visibility"
+  },
+  content: {
+    title: "Content Creation Tools", 
+    description: "Professional tools to create, analyze, and optimize your content for maximum impact"
+  },
+  social: {
+    title: "Social Media & Email Tools",
+    description: "Powerful tools to enhance your social media presence and email marketing campaigns"
+  }
+};
+
 // Tool categories
 const toolCategories = [
   {
@@ -190,6 +210,12 @@ export default function Home() {
     };
   }, []);
 
+  // Get current category content
+  const getCurrentContent = () => {
+    const categoryKey = activeCategory || 'all';
+    return categoryContent[categoryKey as keyof typeof categoryContent] || categoryContent.all;
+  };
+
   const filterTools = (categoryId: string | null) => {
     setActiveCategory(categoryId);
     
@@ -225,10 +251,10 @@ export default function Home() {
           className="text-center mb-8 md:mb-12"
         >
           <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-gray-900 mb-4">
-            Powerful SEO Tools
+            {getCurrentContent().title}
           </h2>
           <p className="text-lg md:text-xl text-gray-600 max-w-2xl mx-auto">
-            Everything you need to optimize your website and improve your search engine rankings
+            {getCurrentContent().description}
           </p>
         </motion.div>
 
