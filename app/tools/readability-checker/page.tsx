@@ -7,115 +7,77 @@ import ToolLayout from "@/app/components/ToolLayout";
 export default function ReadabilityChecker() {
   const [text, setText] = useState("");
   const [results, setResults] = useState<ReadabilityResults | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   interface ReadabilityResults {
-    fleschReadingEase: number;
-    fleschKincaidGrade: number;
-    gunningFog: number;
-    wordCount: number;
-    sentenceCount: number;
-    syllableCount: number;
-    complexWordCount: number;
-    averageWordsPerSentence: number;
-    averageSyllablesPerWord: number;
+    statistics: {
+      wordCount: number;
+      sentenceCount: number;
+      syllableCount: number;
+      complexWordCount: number;
+      avgWordsPerSentence: number;
+    };
+    scores: {
+      fleschReadingEase: number;
+      fleschKincaidGrade: number;
+      gunningFogIndex: number;
+    };
+    readabilityLevel: string;
+    suggestions: string[];
   }
 
-  const calculateReadability = () => {
-    if (!text.trim()) return;
+  interface ApiResponse {
+    success: boolean;
+    data: ReadabilityResults;
+  }
 
-    // Count words
-    const words = text.trim().split(/\s+/).filter(word => word.length > 0);
-    const wordCount = words.length;
-
-    // Count sentences
-    const sentences = text.trim().split(/[.!?]+/).filter(sentence => sentence.trim().length > 0);
-    const sentenceCount = sentences.length || 1; // Avoid division by zero
-
-    // Count syllables and complex words
-    let syllableCount = 0;
-    let complexWordCount = 0;
-
-    words.forEach(word => {
-      const syllables = countSyllables(word);
-      syllableCount += syllables;
-      if (syllables >= 3) {
-        complexWordCount++;
-      }
-    });
-
-    // Calculate averages
-    const averageWordsPerSentence = wordCount / sentenceCount;
-    const averageSyllablesPerWord = syllableCount / wordCount;
-
-    // Calculate readability scores
-    const fleschReadingEase = 206.835 - (1.015 * averageWordsPerSentence) - (84.6 * averageSyllablesPerWord);
-    const fleschKincaidGrade = (0.39 * averageWordsPerSentence) + (11.8 * averageSyllablesPerWord) - 15.59;
-    const gunningFog = 0.4 * (averageWordsPerSentence + (100 * complexWordCount / wordCount));
-
-    setResults({
-      fleschReadingEase: parseFloat(fleschReadingEase.toFixed(1)),
-      fleschKincaidGrade: parseFloat(fleschKincaidGrade.toFixed(1)),
-      gunningFog: parseFloat(gunningFog.toFixed(1)),
-      wordCount,
-      sentenceCount,
-      syllableCount,
-      complexWordCount,
-      averageWordsPerSentence: parseFloat(averageWordsPerSentence.toFixed(1)),
-      averageSyllablesPerWord: parseFloat(averageSyllablesPerWord.toFixed(2))
-    });
-  };
-
-  const countSyllables = (word: string): number => {
-    word = word.toLowerCase().replace(/[^a-z]/g, '');
-    if (word.length <= 3) return 1;
-    
-    // Remove ending 'e', 'es', 'ed'
-    word = word.replace(/e$/, '').replace(/es$/, '').replace(/ed$/, '');
-    
-    // Count vowel groups
-    const vowelGroups = word.match(/[aeiouy]+/g);
-    return vowelGroups ? vowelGroups.length : 1;
-  };
-
-  const getReadabilityLevel = (score: number): string => {
-    if (score >= 90) return "Very Easy";
-    if (score >= 80) return "Easy";
-    if (score >= 70) return "Fairly Easy";
-    if (score >= 60) return "Standard";
-    if (score >= 50) return "Fairly Difficult";
-    if (score >= 30) return "Difficult";
-    return "Very Difficult";
-  };
-
-  const getReadabilityColor = (score: number): string => {
-    if (score >= 80) return "text-green-600";
-    if (score >= 60) return "text-blue-600";
-    if (score >= 50) return "text-yellow-600";
-    return "text-red-600";
-  };
-
-  const getReadabilitySuggestions = (): string[] => {
-    const suggestions = [];
-    
-    if (results) {
-      if (results.fleschReadingEase < 60) {
-        suggestions.push("Use shorter sentences and simpler words to improve readability.");
-      }
-      
-      if (results.averageWordsPerSentence > 20) {
-        suggestions.push("Your sentences are quite long. Try breaking them into shorter ones.");
-      }
-      
-      if (results.averageSyllablesPerWord > 1.5) {
-        suggestions.push("Consider using simpler words with fewer syllables.");
-      }
-      
-      if (results.complexWordCount / results.wordCount > 0.2) {
-        suggestions.push("Reduce the number of complex words (words with 3+ syllables).");
-      }
+  const analyzeText = async () => {
+    if (!text.trim()) {
+      setError("Please enter some text to analyze");
+      return;
     }
-    
-    return suggestions.length > 0 ? suggestions : ["Your text has good readability. Keep up the good work!"];
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch('/api/readability-checker', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ text }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data: ApiResponse = await response.json();
+      setResults(data.data);
+    } catch (error) {
+      console.error('Error analyzing text:', error);
+      setError('Failed to analyze text. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const getScoreColor = (score: number): string => {
+    if (score >= 90) return "text-green-600";
+    if (score >= 80) return "text-green-500";
+    if (score >= 70) return "text-yellow-500";
+    if (score >= 60) return "text-orange-500";
+    return "text-red-500";
+  };
+
+  const getGradeColor = (grade: number): string => {
+    if (grade <= 6) return "text-green-600";
+    if (grade <= 9) return "text-green-500";
+    if (grade <= 12) return "text-yellow-500";
+    if (grade <= 16) return "text-orange-500";
+    return "text-red-500";
   };
 
   return (
@@ -135,13 +97,19 @@ export default function ReadabilityChecker() {
             onChange={(e) => setText(e.target.value)}
           />
           <button 
-            className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-            onClick={calculateReadability}
-            disabled={!text.trim()}
+            className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            onClick={analyzeText}
+            disabled={!text.trim() || isLoading}
           >
-            Analyze Text
+            {isLoading ? "Analyzing..." : "Analyze Text"}
           </button>
         </div>
+
+        {error && (
+          <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+            <div className="text-red-800">{error}</div>
+          </div>
+        )}
 
         {results && (
           <>
@@ -150,24 +118,24 @@ export default function ReadabilityChecker() {
               <div className="grid gap-4 md:grid-cols-3">
                 <div className="p-4 border rounded-lg">
                   <div className="text-sm text-gray-500">Flesch Reading Ease</div>
-                  <div className={`text-2xl font-bold ${getReadabilityColor(results.fleschReadingEase)}`}>
-                    {results.fleschReadingEase}
+                  <div className={`text-2xl font-bold ${getScoreColor(results.scores.fleschReadingEase)}`}>
+                    {results.scores.fleschReadingEase}
                   </div>
-                  <div className="text-sm mt-1">{getReadabilityLevel(results.fleschReadingEase)}</div>
+                  <div className="text-sm mt-1">{results.readabilityLevel}</div>
                 </div>
                 
                 <div className="p-4 border rounded-lg">
                   <div className="text-sm text-gray-500">Flesch-Kincaid Grade</div>
-                  <div className="text-2xl font-bold">
-                    {results.fleschKincaidGrade}
+                  <div className={`text-2xl font-bold ${getGradeColor(results.scores.fleschKincaidGrade)}`}>
+                    {results.scores.fleschKincaidGrade}
                   </div>
                   <div className="text-sm mt-1">Grade Level</div>
                 </div>
                 
                 <div className="p-4 border rounded-lg">
                   <div className="text-sm text-gray-500">Gunning Fog Index</div>
-                  <div className="text-2xl font-bold">
-                    {results.gunningFog}
+                  <div className={`text-2xl font-bold ${getGradeColor(results.scores.gunningFogIndex)}`}>
+                    {results.scores.gunningFogIndex}
                   </div>
                   <div className="text-sm mt-1">Years of Education</div>
                 </div>
@@ -179,27 +147,23 @@ export default function ReadabilityChecker() {
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="p-4 border rounded-lg">
                   <div className="text-sm text-gray-500">Words</div>
-                  <div className="text-2xl font-bold">{results.wordCount}</div>
+                  <div className="text-2xl font-bold">{results.statistics.wordCount}</div>
                 </div>
                 <div className="p-4 border rounded-lg">
                   <div className="text-sm text-gray-500">Sentences</div>
-                  <div className="text-2xl font-bold">{results.sentenceCount}</div>
+                  <div className="text-2xl font-bold">{results.statistics.sentenceCount}</div>
                 </div>
                 <div className="p-4 border rounded-lg">
                   <div className="text-sm text-gray-500">Syllables</div>
-                  <div className="text-2xl font-bold">{results.syllableCount}</div>
+                  <div className="text-2xl font-bold">{results.statistics.syllableCount}</div>
                 </div>
                 <div className="p-4 border rounded-lg">
                   <div className="text-sm text-gray-500">Complex Words (3+ syllables)</div>
-                  <div className="text-2xl font-bold">{results.complexWordCount}</div>
+                  <div className="text-2xl font-bold">{results.statistics.complexWordCount}</div>
                 </div>
                 <div className="p-4 border rounded-lg">
                   <div className="text-sm text-gray-500">Average Words per Sentence</div>
-                  <div className="text-2xl font-bold">{results.averageWordsPerSentence}</div>
-                </div>
-                <div className="p-4 border rounded-lg">
-                  <div className="text-sm text-gray-500">Average Syllables per Word</div>
-                  <div className="text-2xl font-bold">{results.averageSyllablesPerWord}</div>
+                  <div className="text-2xl font-bold">{results.statistics.avgWordsPerSentence}</div>
                 </div>
               </div>
             </div>
@@ -207,8 +171,8 @@ export default function ReadabilityChecker() {
             <div className="bg-white shadow rounded-lg p-6">
               <h2 className="text-lg font-medium mb-4">Improvement Suggestions</h2>
               <ul className="list-disc pl-5 space-y-2">
-                {getReadabilitySuggestions().map((suggestion, index) => (
-                  <li key={index}>{suggestion}</li>
+                {results.suggestions.map((suggestion, index) => (
+                  <li key={index} className="text-gray-700">{suggestion}</li>
                 ))}
               </ul>
             </div>
