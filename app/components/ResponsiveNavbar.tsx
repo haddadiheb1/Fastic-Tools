@@ -65,18 +65,6 @@ export default function ResponsiveNavbar() {
           <div className="hidden md:flex items-center justify-center flex-1">
             {/* Category Tabs */}
             <div className="inline-flex bg-gray-100 p-1 rounded-lg shadow-sm" role="tablist" aria-label="Tool Categories">
-              <a 
-                href="/"
-                className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
-                  !activeCategory ? "bg-white text-blue-600 shadow-sm" : "text-gray-600 hover:text-gray-800 hover:bg-gray-50"
-                }`}
-                role="tab"
-                aria-selected={!activeCategory}
-                aria-controls="all-tools-panel"
-              >
-                All Tools
-              </a>
-              
               {toolCategories.map((category) => (
                 <a
                   key={category.id}
@@ -143,15 +131,6 @@ export default function ResponsiveNavbar() {
             
             {/* Mobile Category Tabs */}
             <div className="my-2 bg-gray-100 p-1 rounded-lg">
-              <a 
-                href="/"
-                className={`block px-4 py-2 mb-1 rounded-md text-sm font-medium transition-all duration-300 ${
-                  !activeCategory ? "bg-white text-blue-600 shadow-sm" : "text-gray-600 hover:text-gray-800 hover:bg-gray-50"
-                }`}
-              >
-                All Tools
-              </a>
-              
               {toolCategories.map((category) => (
                 <a
                   key={category.id}
