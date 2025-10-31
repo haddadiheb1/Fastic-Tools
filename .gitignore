@@ -48,3 +48,57 @@ next-env.d.ts
 
 # url shortener data
 /app/api/url-shortener/links.json
+
+# Database and sensitive files
+*.db
+*.sqlite
+*.sqlite3
+/database/backups/
+/database/dumps/
+/uploads/
+/logs/
+*.log
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS generated files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Security and credentials
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+config/database.json
+config/secrets.json
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Temporary and cache files
+.cache/
+.temp/
+.tmp/
+*.tmp
+*.temp
+
+# Runtime and process files
+*.pid
+*.seed
+*.pid.lock
+
+# Test coverage and reports
+/coverage/
+/nyc_output/
+/.nyc_output/
+/test-results/
+/playwright-report/

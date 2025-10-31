@@ -1,25 +1,60 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '../../api/utils/logger';
 import { errorResponse } from '../../api/utils/error-handler';
-import fs from 'fs';
-import path from 'path';
+import { getConnection } from '../../api/utils/database';
 
-// File-based storage for URL mappings
-const LINKS_FILE = path.join(process.cwd(), 'app/api/url-shortener/links.json');
-
-// Helper function to read URL mappings from file
-async function readUrlMappings(): Promise<Record<string, string>> {
+// Helper function to get URL mapping from database
+async function getUrlMapping(slug: string): Promise<string | null> {
+  let connection;
   try {
-    // Check if file exists
-    if (!fs.existsSync(LINKS_FILE)) {
-      return {};
-    }
+    connection = await getConnection();
     
-    const data = fs.readFileSync(LINKS_FILE, 'utf8');
-    return JSON.parse(data);
+    const [rows] = await connection.execute(
+      'SELECT original_url FROM shortened_links WHERE slug = ? AND is_active = 1 AND (expires_at IS NULL OR expires_at > NOW()) LIMIT 1',
+      [slug]
+    );
+    
+    const results = rows as any[];
+    return results.length > 0 ? results[0].original_url : null;
   } catch (error) {
-    logger.error(`Error reading URL mappings file: ${error}`);
-    return {};
+    logger.error(`Error getting URL mapping from database: ${error}`);
+    return null;
+  } finally {
+    if (connection) {
+      await connection.release();
+    }
+  }
+}
+
+// Helper function to record click
+async function recordClick(slug: string, request: NextRequest): Promise<void> {
+  let connection;
+  try {
+    connection = await getConnection();
+    
+    // Update click count
+    await connection.execute(
+      'UPDATE shortened_links SET click_count = click_count + 1 WHERE slug = ?',
+      [slug]
+    );
+    
+    // Record click details
+    const userAgent = request.headers.get('user-agent') || '';
+    const referer = request.headers.get('referer') || '';
+    const ipAddress = request.headers.get('x-forwarded-for') || 
+                     request.headers.get('x-real-ip') || 
+                     'unknown';
+    
+    await connection.execute(
+      'INSERT INTO link_clicks (slug, ip_address, user_agent, referer, clicked_at) VALUES (?, ?, ?, ?, NOW())',
+      [slug, ipAddress, userAgent, referer]
+    );
+  } catch (error) {
+    logger.error(`Error recording click: ${error}`);
+  } finally {
+    if (connection) {
+      await connection.release();
+    }
   }
 }
 
@@ -32,13 +67,17 @@ export async function GET(
     
     logger.info(`Redirect request received for slug: ${slug}`);
     
-    // Read URL mappings from file
-    const urlMappings = await readUrlMappings();
+    // Get URL mapping from database
+    const originalUrl = await getUrlMapping(slug);
     
     // Check if we have a mapping for this slug
-    if (urlMappings[slug]) {
-      const originalUrl = urlMappings[slug];
+    if (originalUrl) {
       logger.info(`Redirecting to: ${originalUrl}`);
+      
+      // Record the click (async, don't wait for it)
+      recordClick(slug, request).catch(error => {
+        logger.error(`Failed to record click: ${error}`);
+      });
       
       // Return HTTP 302 redirect to the original URL
       return NextResponse.redirect(originalUrl, 302);
