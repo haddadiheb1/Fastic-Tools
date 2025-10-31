@@ -28,9 +28,3 @@ CREATE TABLE IF NOT EXISTS link_clicks (
     INDEX idx_slug (slug),
     INDEX idx_clicked_at (clicked_at)
 );
-
--- Insert some sample data (optional)
-INSERT IGNORE INTO shortened_links (slug, original_url, click_count) VALUES
-('53bbce', 'https://www.youtube.com/watch?v=SAqeh05uPaY', 0),
-('4dd1f6', 'https://c4model.info/#what-is-the-c4-model', 0),
-('mylink', 'https://www.semrush.com/analytics/keywordoverview/?q=sitemap+generator+for+blogger&db=us', 0);
