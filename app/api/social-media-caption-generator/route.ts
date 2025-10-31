@@ -11,9 +11,14 @@ const PLATFORMS = ['instagram', 'twitter', 'facebook', 'linkedin'];
 const CAPTION_STYLES = ['professional', 'casual', 'promotional', 'informative'];
 
 // MiniMax M2 API Configuration
-const MINIMAX_API_KEY = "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";
+const MINIMAX_API_KEY = process.env.MINIMAX_API_KEY;
 const MINIMAX_API_URL = "https://openrouter.ai/api/v1";
 const MINIMAX_MODEL = "minimax/minimax-m2:free";
+
+// Validate API key
+if (!MINIMAX_API_KEY) {
+  console.error('❌ MINIMAX_API_KEY not configured in environment variables');
+}
 
 // Platform-specific configurations
 const PLATFORM_CONFIGS = {
