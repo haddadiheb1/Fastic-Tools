@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import AdSenseScript from "./components/AdSenseScript";
 import ResponsiveNavbar from "./components/ResponsiveNavbar";
 import Footer from "./components/Footer";
+import { ReCaptchaProvider } from "./components/ReCaptchaProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -67,12 +68,14 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-screen flex flex-col`}
         suppressHydrationWarning={true}
       >
-        <AdSenseScript />
-        <ResponsiveNavbar />
-        <div className="pt-16 flex-1">
-          {children}
-        </div>
-        <Footer />
+        <ReCaptchaProvider>
+          <AdSenseScript />
+          <ResponsiveNavbar />
+          <div className="pt-16 flex-1">
+            {children}
+          </div>
+          <Footer />
+        </ReCaptchaProvider>
       </body>
     </html>
   );

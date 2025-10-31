@@ -7,6 +7,7 @@ interface ContactFormData {
   subject: string;
   message: string;
   inquiryType: string;
+  recaptchaToken?: string;
 }
 
 // Email validation regex
@@ -265,13 +266,68 @@ export async function POST(request: NextRequest) {
     // Parse request body
     const body = await request.json();
     
+    // Verify reCAPTCHA token
+    if (body.recaptchaToken) {
+      try {
+        const recaptchaResponse = await fetch(`${request.nextUrl.origin}/api/verify-recaptcha`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            token: body.recaptchaToken,
+            action: 'contact_form'
+          }),
+        });
+
+        const recaptchaResult = await recaptchaResponse.json();
+
+        if (!recaptchaResult.success) {
+          console.warn('❌ reCAPTCHA verification failed for contact form:', {
+            error: recaptchaResult.error,
+            ip,
+            timestamp: new Date().toISOString(),
+          });
+          
+          return NextResponse.json(
+            { 
+              success: false, 
+              message: 'Security verification failed. Please refresh the page and try again.' 
+            },
+            { status: 400 }
+          );
+        }
+
+        console.log('✅ reCAPTCHA verification successful for contact form:', {
+          score: recaptchaResult.score,
+          ip,
+          timestamp: new Date().toISOString(),
+        });
+      } catch (recaptchaError) {
+        console.error('❌ reCAPTCHA verification error:', recaptchaError);
+        return NextResponse.json(
+          { 
+            success: false, 
+            message: 'Security verification service unavailable. Please try again later.' 
+          },
+          { status: 500 }
+        );
+      }
+    } else {
+      console.warn('⚠️ Contact form submitted without reCAPTCHA token:', {
+        ip,
+        timestamp: new Date().toISOString(),
+      });
+    }
+    
     // Sanitize inputs
     const formData: ContactFormData = {
       name: sanitizeInput(body.name || ''),
       email: sanitizeInput(body.email || ''),
       subject: sanitizeInput(body.subject || ''),
       message: sanitizeInput(body.message || ''),
-      inquiryType: sanitizeInput(body.inquiryType || '')
+      inquiryType: sanitizeInput(body.inquiryType || ''),
+      recaptchaToken: body.recaptchaToken
     };
 
     // Validate form data

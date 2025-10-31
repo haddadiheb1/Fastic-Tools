@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from "next/link";
 import { ArrowLeft, Send, CheckCircle, AlertCircle, Loader2 } from "lucide-react";
+import { useReCaptcha } from '../components/ReCaptchaProvider';
 
 interface FormData {
   name: string;
@@ -20,6 +21,8 @@ interface FormErrors {
 }
 
 export default function Contact() {
+  const { executeRecaptcha, isLoaded } = useReCaptcha();
+  
   const [formData, setFormData] = useState<FormData>({
     name: '',
     email: '',
@@ -77,16 +80,36 @@ export default function Contact() {
       return;
     }
 
+    // Check if reCAPTCHA is loaded
+    if (!isLoaded) {
+      setSubmitStatus('error');
+      setSubmitMessage('Security verification is loading. Please wait a moment and try again.');
+      return;
+    }
+
     setIsSubmitting(true);
     setSubmitStatus('idle');
 
     try {
+      // Execute reCAPTCHA
+      const recaptchaToken = await executeRecaptcha('contact_form');
+      
+      if (!recaptchaToken) {
+        setSubmitStatus('error');
+        setSubmitMessage('Security verification failed. Please refresh the page and try again.');
+        setIsSubmitting(false);
+        return;
+      }
+
       const response = await fetch('/api/contact', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          recaptchaToken
+        }),
       });
 
       const result = await response.json();
