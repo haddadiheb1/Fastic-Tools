@@ -10,14 +10,14 @@ const PLATFORMS = ['instagram', 'twitter', 'facebook', 'linkedin'];
 // Caption styles
 const CAPTION_STYLES = ['professional', 'casual', 'promotional', 'informative'];
 
-// MiniMax M2 API
-const MINIMAX_API_KEY = process.env.MINIMAX_API_KEY;
-const MINIMAX_API_URL = "https://openrouter.ai/api/v1";
-const MINIMAX_MODEL = "minimax/minimax-m2:free";
+// OpenRouter API
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
+const OPENROUTER_API_URL = "https://openrouter.ai/api/v1";
+const AI_MODEL = "openai/gpt-5.1";
 
 // Validate API key
-if (!MINIMAX_API_KEY) {
-  console.error('❌ MINIMAX_API_KEY not configured in environment variables');
+if (!OPENROUTER_API_KEY) {
+  console.error('❌ OPENROUTER_API_KEY not configured in environment variables');
 }
 
 // Platform-specific configurations
@@ -50,7 +50,7 @@ const PLATFORM_CONFIGS = {
 
 /**
  * Social Media Caption Generator API endpoint
- * Generates AI-powered captions for social media posts using MiniMax M2
+ * Generates AI-powered captions for social media posts using GPT 5.1
  */
 export async function POST(request: NextRequest) {
   const startTime = Date.now();
@@ -137,7 +137,7 @@ export async function POST(request: NextRequest) {
 }
 
 /**
- * Generate AI-powered caption using MiniMax M2
+ * Generate AI-powered caption using GPT 5.1
  */
 async function generateAICaption(
   content: string,
@@ -152,8 +152,8 @@ async function generateAICaption(
   const prompt = createCaptionPrompt(content, platform, style, platformConfig, customPrompt);
 
   try {
-    // Call MiniMax M2 API
-    const aiResponse = await callMiniMaxAPI(prompt);
+    // Call AI API
+    const aiResponse = await callAIAPI(prompt);
 
     // Parse AI response and extract caption components
     const parsedResponse = parseAIResponse(aiResponse, platform, platformConfig);
@@ -201,7 +201,7 @@ async function generateAICaption(
 }
 
 /**
- * Create optimized prompt for MiniMax M2
+ * Create optimized prompt for AI Model
  */
 function createCaptionPrompt(
   content: string,
@@ -268,11 +268,11 @@ function getPlatformRequirements(platform: string): string {
 }
 
 /**
- * Call MiniMax M2 API
+ * Call AI API
  */
-async function callMiniMaxAPI(prompt: string): Promise<string> {
+async function callAIAPI(prompt: string): Promise<string> {
   const requestBody = {
-    model: MINIMAX_MODEL,
+    model: AI_MODEL,
     messages: [
       {
         role: "user",
@@ -284,17 +284,17 @@ async function callMiniMaxAPI(prompt: string): Promise<string> {
     top_p: 0.9
   };
 
-  logger.info('Calling MiniMax M2 API', {
-    model: MINIMAX_MODEL,
+  logger.info('Calling AI API', {
+    model: AI_MODEL,
     promptLength: prompt.length,
     temperature: requestBody.temperature
   });
 
-  const response = await fetch(`${MINIMAX_API_URL}/chat/completions`, {
+  const response = await fetch(`${OPENROUTER_API_URL}/chat/completions`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${MINIMAX_API_KEY}`,
+      'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
       'HTTP-Referer': 'https://fastic-tools.com',
       'X-Title': 'Fastic Tools - Social Media Caption Generator'
     },
@@ -303,7 +303,7 @@ async function callMiniMaxAPI(prompt: string): Promise<string> {
 
   if (!response.ok) {
     const errorText = await response.text();
-    logger.error('MiniMax API request failed', {
+    logger.error('AI API request failed', {
       status: response.status,
       statusText: response.statusText,
       error: errorText
@@ -326,7 +326,7 @@ async function callMiniMaxAPI(prompt: string): Promise<string> {
     throw new Error('Invalid AI API response format');
   }
 
-  logger.info('MiniMax API response received', {
+  logger.info('AI API response received', {
     usage: data.usage,
     finishReason: data.choices[0].finish_reason
   });
