@@ -10,7 +10,7 @@ const PLATFORMS = ['instagram', 'twitter', 'facebook', 'linkedin'];
 // Caption styles
 const CAPTION_STYLES = ['professional', 'casual', 'promotional', 'informative'];
 
-// MiniMax M2 API Configuration
+// MiniMax M2 API
 const MINIMAX_API_KEY = process.env.MINIMAX_API_KEY;
 const MINIMAX_API_URL = "https://openrouter.ai/api/v1";
 const MINIMAX_MODEL = "minimax/minimax-m2:free";
@@ -54,36 +54,36 @@ const PLATFORM_CONFIGS = {
  */
 export async function POST(request: NextRequest) {
   const startTime = Date.now();
-  
+
   try {
     logger.info('Social Media Caption Generator API request received', {
       timestamp: new Date().toISOString(),
       userAgent: request.headers.get('user-agent')
     });
-    
+
     // Parse request body
     const body = await request.json();
     const { content, platform, style, hashtags, customPrompt } = body;
-    
+
     // Validate inputs
     if (!isNonEmptyString(content)) {
       logger.warn('Social Media Caption Generator API validation failed: missing content');
       return errors.validationError('Content is required', { field: 'content' });
     }
-    
+
     if (!isOneOf(platform, PLATFORMS)) {
       logger.warn(`Social Media Caption Generator API validation failed: invalid platform: ${platform}`);
-      return errors.validationError('Invalid platform', { 
+      return errors.validationError('Invalid platform', {
         field: 'platform',
-        allowedValues: PLATFORMS 
+        allowedValues: PLATFORMS
       });
     }
-    
+
     if (style && !isOneOf(style, CAPTION_STYLES)) {
       logger.warn(`Social Media Caption Generator API validation failed: invalid style: ${style}`);
-      return errors.validationError('Invalid style', { 
+      return errors.validationError('Invalid style', {
         field: 'style',
-        allowedValues: CAPTION_STYLES 
+        allowedValues: CAPTION_STYLES
       });
     }
 
@@ -95,12 +95,12 @@ export async function POST(request: NextRequest) {
       hasCustomHashtags: !!hashtags?.length,
       hasCustomPrompt: !!customPrompt
     });
-    
+
     // Generate AI-powered caption
     const caption = await generateAICaption(content, platform, style || 'casual', hashtags, customPrompt);
-    
+
     const processingTime = Date.now() - startTime;
-    
+
     logger.info('Social Media Caption Generator API request successful', {
       processingTimeMs: processingTime,
       captionLength: caption.caption.length,
@@ -108,17 +108,17 @@ export async function POST(request: NextRequest) {
       platform,
       style: caption.style
     });
-    
+
     return successResponse(caption);
   } catch (error) {
     const processingTime = Date.now() - startTime;
-    
+
     logger.error('Social Media Caption Generator API error', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
       processingTimeMs: processingTime
     });
-    
+
     // Handle specific error types
     if (error instanceof Error) {
       if (error.message.includes('API key')) {
@@ -131,7 +131,7 @@ export async function POST(request: NextRequest) {
         return errors.serverError('AI service temporarily unavailable. Please try again.');
       }
     }
-    
+
     return errors.serverError('Failed to generate social media caption');
   }
 }
@@ -140,24 +140,24 @@ export async function POST(request: NextRequest) {
  * Generate AI-powered caption using MiniMax M2
  */
 async function generateAICaption(
-  content: string, 
-  platform: string, 
+  content: string,
+  platform: string,
   style: string,
   requestedHashtags?: string[],
   customPrompt?: string
 ) {
   const platformConfig = PLATFORM_CONFIGS[platform as keyof typeof PLATFORM_CONFIGS];
-  
+
   // Create AI prompt for caption generation
   const prompt = createCaptionPrompt(content, platform, style, platformConfig, customPrompt);
-  
+
   try {
     // Call MiniMax M2 API
     const aiResponse = await callMiniMaxAPI(prompt);
-    
+
     // Parse AI response and extract caption components
     const parsedResponse = parseAIResponse(aiResponse, platform, platformConfig);
-    
+
     // Generate hashtags (combine AI-generated and requested)
     const hashtags = generateOptimizedHashtags(
       parsedResponse.hashtags || [],
@@ -166,13 +166,13 @@ async function generateAICaption(
       platform,
       platformConfig.hashtagLimit
     );
-    
+
     // Ensure caption meets platform requirements
     let finalCaption = parsedResponse.caption;
     if (finalCaption.length > platformConfig.characterLimit) {
       finalCaption = truncateCaption(finalCaption, platformConfig.characterLimit);
     }
-    
+
     return {
       caption: finalCaption,
       platform,
@@ -194,7 +194,7 @@ async function generateAICaption(
       platform,
       style
     });
-    
+
     // Fallback to template-based generation
     return generateFallbackCaption(content, platform, style, requestedHashtags, platformConfig);
   }
@@ -249,7 +249,7 @@ function getStyleGuidelines(style: string): string {
     promotional: '- Create urgency and excitement\n- Highlight benefits and call-to-action\n- Use persuasive language and compelling offers',
     informative: '- Focus on educational value and insights\n- Use clear, factual language\n- Structure information logically'
   };
-  
+
   return guidelines[style as keyof typeof guidelines] || guidelines.casual;
 }
 
@@ -263,7 +263,7 @@ function getPlatformRequirements(platform: string): string {
     facebook: '- Encourage comments and shares\n- Use conversational tone\n- Include questions to drive engagement\n- Consider community aspect',
     linkedin: '- Maintain professional tone\n- Focus on industry insights\n- Use professional hashtags\n- Encourage professional networking'
   };
-  
+
   return requirements[platform as keyof typeof requirements] || '';
 }
 
@@ -308,7 +308,7 @@ async function callMiniMaxAPI(prompt: string): Promise<string> {
       statusText: response.statusText,
       error: errorText
     });
-    
+
     if (response.status === 401) {
       throw new Error('API key authentication failed');
     } else if (response.status === 429) {
@@ -321,7 +321,7 @@ async function callMiniMaxAPI(prompt: string): Promise<string> {
   }
 
   const data = await response.json();
-  
+
   if (!data.choices || !data.choices[0] || !data.choices[0].message) {
     throw new Error('Invalid AI API response format');
   }
@@ -354,12 +354,12 @@ function parseAIResponse(aiResponse: string, platform: string, platformConfig: a
       error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
-  
+
   // Fallback: extract caption and hashtags from text
   const lines = aiResponse.split('\n').filter(line => line.trim());
   const caption = lines.find(line => !line.startsWith('#') && line.length > 10) || aiResponse;
   const hashtags = aiResponse.match(/#\w+/g)?.map(tag => tag.substring(1)) || [];
-  
+
   return {
     caption: caption.trim(),
     hashtags: hashtags.slice(0, platformConfig.hashtagLimit),
@@ -378,21 +378,21 @@ function generateOptimizedHashtags(
   limit: number
 ): string[] {
   const allHashtags = new Set<string>();
-  
+
   // Add requested hashtags first (highest priority)
   requestedHashtags.forEach(tag => {
     if (tag && tag.trim()) {
       allHashtags.add(tag.replace('#', '').toLowerCase());
     }
   });
-  
+
   // Add AI-generated hashtags
   aiHashtags.forEach(tag => {
     if (tag && tag.trim() && allHashtags.size < limit) {
       allHashtags.add(tag.replace('#', '').toLowerCase());
     }
   });
-  
+
   // Add platform-specific popular hashtags if we have room
   if (allHashtags.size < limit) {
     const popularHashtags = getPlatformPopularHashtags(platform);
@@ -402,7 +402,7 @@ function generateOptimizedHashtags(
       }
     });
   }
-  
+
   return Array.from(allHashtags).slice(0, limit);
 }
 
@@ -416,7 +416,7 @@ function getPlatformPopularHashtags(platform: string): string[] {
     facebook: ['facebook', 'share', 'community', 'friends', 'family'],
     linkedin: ['career', 'business', 'networking', 'professional', 'leadership', 'innovation']
   };
-  
+
   return popularHashtags[platform] || [];
 }
 
@@ -425,11 +425,11 @@ function getPlatformPopularHashtags(platform: string): string[] {
  */
 function truncateCaption(caption: string, limit: number): string {
   if (caption.length <= limit) return caption;
-  
+
   // Try to truncate at sentence boundary
   const sentences = caption.split(/[.!?]+/);
   let truncated = '';
-  
+
   for (const sentence of sentences) {
     const potential = truncated + sentence + '.';
     if (potential.length <= limit - 3) {
@@ -438,12 +438,12 @@ function truncateCaption(caption: string, limit: number): string {
       break;
     }
   }
-  
+
   // If no complete sentences fit, truncate at word boundary
   if (!truncated) {
     const words = caption.split(' ');
     truncated = '';
-    
+
     for (const word of words) {
       const potential = truncated + (truncated ? ' ' : '') + word;
       if (potential.length <= limit - 3) {
@@ -453,7 +453,7 @@ function truncateCaption(caption: string, limit: number): string {
       }
     }
   }
-  
+
   return truncated + '...';
 }
 
@@ -468,19 +468,19 @@ function generateFallbackCaption(
   platformConfig: any
 ) {
   logger.info('Using fallback caption generation', { platform, style });
-  
+
   // Extract keywords for hashtag generation
   const keywords = extractKeywords(content);
   const hashtags = generateOptimizedHashtags([], requestedHashtags, content, platform, platformConfig.hashtagLimit);
-  
+
   // Generate basic caption based on style
   let caption = formatContentByStyle(content, style, platform === 'twitter');
-  
+
   // Ensure caption fits character limit
   if (caption.length > platformConfig.characterLimit) {
     caption = truncateCaption(caption, platformConfig.characterLimit);
   }
-  
+
   return {
     caption,
     platform,
@@ -505,12 +505,12 @@ function extractKeywords(content: string): string[] {
     .replace(/[^\w\s]/g, '')
     .split(/\s+/)
     .filter(word => word.length > 3 && !commonWords.includes(word));
-  
+
   const wordFrequency: Record<string, number> = {};
   words.forEach(word => {
     wordFrequency[word] = (wordFrequency[word] || 0) + 1;
   });
-  
+
   return Object.entries(wordFrequency)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
@@ -521,10 +521,10 @@ function extractKeywords(content: string): string[] {
  * Format content based on style (fallback method)
  */
 function formatContentByStyle(content: string, style: string, shortened = false): string {
-  const processedContent = shortened && content.length > 100 
-    ? content.substring(0, 97) + '...' 
+  const processedContent = shortened && content.length > 100
+    ? content.substring(0, 97) + '...'
     : content;
-  
+
   switch (style) {
     case 'professional':
       return `${processedContent}`;

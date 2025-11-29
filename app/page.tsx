@@ -182,8 +182,14 @@ const toolCategories = [
 ];
 
 export default function Home() {
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
-  const [displayedTools, setDisplayedTools] = useState(tools);
+  const [activeCategory, setActiveCategory] = useState<string | null>("seo");
+  const [displayedTools, setDisplayedTools] = useState(
+    tools.filter(tool => 
+      ["schema-markup-generator", "broken-link-checker", 
+       "serp-preview-tool", "meta-tag-generator", "keyword-density-checker", 
+       "sitemap-generator", "robots-txt-generator", "title-description-checker", "url-shortener"].includes(tool.id)
+    )
+  );
 
   useEffect(() => {
     // Get category from URL if present
@@ -191,6 +197,9 @@ export default function Home() {
     const category = urlParams.get('category');
     if (category) {
       filterTools(category);
+    } else {
+      // Default to SEO tools if no category is specified
+      filterTools("seo");
     }
   }, []);
 
@@ -212,15 +221,21 @@ export default function Home() {
 
   // Get current category content
   const getCurrentContent = () => {
-    const categoryKey = activeCategory || 'all';
-    return categoryContent[categoryKey as keyof typeof categoryContent] || categoryContent.all;
+    const categoryKey = activeCategory || 'seo';
+    return categoryContent[categoryKey as keyof typeof categoryContent] || categoryContent.seo;
   };
 
   const filterTools = (categoryId: string | null) => {
     setActiveCategory(categoryId);
     
-    if (!categoryId || categoryId === "all") {
-      setDisplayedTools(tools);
+    if (!categoryId) {
+      // Default to SEO tools when no category is specified
+      const seoTools = tools.filter(tool => 
+        ["schema-markup-generator", "broken-link-checker", 
+         "serp-preview-tool", "meta-tag-generator", "keyword-density-checker", 
+         "sitemap-generator", "robots-txt-generator", "title-description-checker", "url-shortener"].includes(tool.id)
+      );
+      setDisplayedTools(seoTools);
     } else {
       const filtered = tools.filter(tool => {
         if (categoryId === "seo") {

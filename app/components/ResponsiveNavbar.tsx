@@ -26,18 +26,21 @@ const toolCategories = [
 export default function ResponsiveNavbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [activeCategory, setActiveCategory] = useState<string | null>("seo");
 
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 10);
     };
 
-    // Get the category from URL if present
+    // Get the category from URL if present, default to SEO
     const urlParams = new URLSearchParams(window.location.search);
     const category = urlParams.get('category');
     if (category) {
       setActiveCategory(category);
+    } else {
+      // Default to SEO category when on home page
+      setActiveCategory("seo");
     }
 
     window.addEventListener("scroll", handleScroll);
