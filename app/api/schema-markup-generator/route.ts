@@ -12,14 +12,14 @@ const SCHEMA_TYPES = [
   'Restaurant', 'Hotel', 'RealEstateProperty', 'Service'
 ];
 
-// MiniMax M2 API Configuration
-const MINIMAX_API_KEY = process.env.MINIMAX_API_KEY;
-const MINIMAX_API_URL = "https://openrouter.ai/api/v1";
-const MINIMAX_MODEL = "minimax/minimax-m2:free";
+// AI API Configuration
+const API_KEY = process.env.OPENROUTER_API_KEY || process.env.MINIMAX_API_KEY;
+const API_URL = "https://openrouter.ai/api/v1";
+const AI_MODEL = "gpt-5.1";
 
 // Validate API key
-if (!MINIMAX_API_KEY) {
-  console.error('❌ MINIMAX_API_KEY not configured in environment variables');
+if (!API_KEY) {
+  console.error('❌ OPENROUTER_API_KEY (or MINIMAX_API_KEY) not configured in environment variables');
 }
 
 // Schema type configurations
@@ -137,31 +137,31 @@ const SCHEMA_CONFIGS = {
  */
 export async function POST(request: NextRequest) {
   const startTime = Date.now();
-  
+
   try {
     logger.info('Schema Markup Generator API request received', {
       timestamp: new Date().toISOString(),
       userAgent: request.headers.get('user-agent')
     });
-    
+
     // Parse request body
     const body = await request.json();
     const { schemaType, data, useAI = true, customPrompt } = body;
-    
+
     // Validate inputs
     if (!isNonEmptyString(schemaType)) {
       logger.warn('Schema Markup Generator API validation failed: missing schema type');
       return errors.validationError('Schema type is required', { field: 'schemaType' });
     }
-    
+
     if (!isOneOf(schemaType, SCHEMA_TYPES)) {
       logger.warn(`Schema Markup Generator API validation failed: invalid schema type: ${schemaType}`);
-      return errors.validationError('Invalid schema type', { 
+      return errors.validationError('Invalid schema type', {
         field: 'schemaType',
-        allowedValues: SCHEMA_TYPES 
+        allowedValues: SCHEMA_TYPES
       });
     }
-    
+
     if (!data || typeof data !== 'object') {
       logger.warn('Schema Markup Generator API validation failed: missing data object');
       return errors.validationError('Data object is required', { field: 'data' });
@@ -174,31 +174,31 @@ export async function POST(request: NextRequest) {
       dataFields: Object.keys(data).length,
       hasCustomPrompt: !!customPrompt
     });
-    
+
     // Generate schema markup
-    const result = useAI 
+    const result = useAI
       ? await generateAIEnhancedSchema(schemaType, data, customPrompt)
       : generateBasicSchema(schemaType, data);
-    
+
     const processingTime = Date.now() - startTime;
-    
+
     logger.info('Schema Markup Generator API request successful', {
       processingTimeMs: processingTime,
       schemaType,
       aiEnhanced: useAI,
       schemaSize: JSON.stringify(result.schema).length
     });
-    
+
     return successResponse(result);
   } catch (error) {
     const processingTime = Date.now() - startTime;
-    
+
     logger.error('Schema Markup Generator API error', {
       error: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined,
       processingTimeMs: processingTime
     });
-    
+
     // Handle specific error types
     if (error instanceof Error) {
       if (error.message.includes('API key')) {
@@ -211,37 +211,37 @@ export async function POST(request: NextRequest) {
         return errors.serverError('AI service temporarily unavailable. Please try again.');
       }
     }
-    
+
     return errors.serverError('Failed to generate schema markup');
   }
 }
 
 /**
- * Generate AI-enhanced schema markup using MiniMax M2
+ * Generate AI-enhanced schema markup using GPT 5.1
  */
 async function generateAIEnhancedSchema(
-  schemaType: string, 
+  schemaType: string,
   inputData: Record<string, any>,
   customPrompt?: string
 ) {
   const schemaConfig = SCHEMA_CONFIGS[schemaType as keyof typeof SCHEMA_CONFIGS];
-  
+
   // Create AI prompt for schema enhancement
   const prompt = createSchemaPrompt(schemaType, inputData, schemaConfig, customPrompt);
-  
+
   try {
-    // Call MiniMax M2 API
-    const aiResponse = await callMiniMaxAPI(prompt);
-    
+    // Call AI API
+    const aiResponse = await callAIAPI(prompt);
+
     // Parse AI response and extract enhanced schema
     const enhancedData = parseAIResponse(aiResponse, schemaType);
-    
+
     // Generate final schema with AI enhancements
     const schema = generateSchema(schemaType, { ...inputData, ...enhancedData });
-    
+
     // Clean up the schema
     const cleanSchema = cleanSchemaObject(schema);
-    
+
     return {
       schema: cleanSchema,
       scriptTag: `<script type="application/ld+json">\n${JSON.stringify(cleanSchema, null, 2)}\n</script>`,
@@ -258,7 +258,7 @@ async function generateAIEnhancedSchema(
       error: error instanceof Error ? error.message : 'Unknown error',
       schemaType
     });
-    
+
     // Fallback to basic generation
     return generateBasicSchema(schemaType, inputData);
   }
@@ -270,7 +270,7 @@ async function generateAIEnhancedSchema(
 function generateBasicSchema(schemaType: string, data: Record<string, any>) {
   const schema = generateSchema(schemaType, data);
   const cleanSchema = cleanSchemaObject(schema);
-  
+
   return {
     schema: cleanSchema,
     scriptTag: `<script type="application/ld+json">\n${JSON.stringify(cleanSchema, null, 2)}\n</script>`,
@@ -284,7 +284,7 @@ function generateBasicSchema(schemaType: string, data: Record<string, any>) {
 }
 
 /**
- * Create optimized prompt for MiniMax M2
+ * Create optimized prompt for AI
  */
 function createSchemaPrompt(
   schemaType: string,
@@ -325,11 +325,11 @@ Focus on quality and accuracy. Only include fields that add real value to the sc
 }
 
 /**
- * Call MiniMax M2 API
+ * Call AI API
  */
-async function callMiniMaxAPI(prompt: string): Promise<string> {
+async function callAIAPI(prompt: string): Promise<string> {
   const requestBody = {
-    model: MINIMAX_MODEL,
+    model: AI_MODEL,
     messages: [
       {
         role: "user",
@@ -341,17 +341,17 @@ async function callMiniMaxAPI(prompt: string): Promise<string> {
     top_p: 0.9
   };
 
-  logger.info('Calling MiniMax M2 API for schema enhancement', {
-    model: MINIMAX_MODEL,
+  logger.info('Calling AI API for schema enhancement', {
+    model: AI_MODEL,
     promptLength: prompt.length,
     temperature: requestBody.temperature
   });
 
-  const response = await fetch(`${MINIMAX_API_URL}/chat/completions`, {
+  const response = await fetch(`${API_URL}/chat/completions`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${MINIMAX_API_KEY}`,
+      'Authorization': `Bearer ${API_KEY}`,
       'HTTP-Referer': 'https://fastic-tools.com',
       'X-Title': 'Fastic Tools - Schema Markup Generator'
     },
@@ -360,12 +360,12 @@ async function callMiniMaxAPI(prompt: string): Promise<string> {
 
   if (!response.ok) {
     const errorText = await response.text();
-    logger.error('MiniMax API request failed', {
+    logger.error('AI API request failed', {
       status: response.status,
       statusText: response.statusText,
       error: errorText
     });
-    
+
     if (response.status === 401) {
       throw new Error('API key authentication failed');
     } else if (response.status === 429) {
@@ -378,12 +378,12 @@ async function callMiniMaxAPI(prompt: string): Promise<string> {
   }
 
   const data = await response.json();
-  
+
   if (!data.choices || !data.choices[0] || !data.choices[0].message) {
     throw new Error('Invalid AI API response format');
   }
 
-  logger.info('MiniMax API response received', {
+  logger.info('AI API response received', {
     usage: data.usage,
     finishReason: data.choices[0].finish_reason
   });
@@ -408,7 +408,7 @@ function parseAIResponse(aiResponse: string, schemaType: string): Record<string,
       schemaType
     });
   }
-  
+
   // Fallback: return empty object if parsing fails
   return {};
 }
@@ -421,7 +421,7 @@ function generateSchema(type: string, data: Record<string, any>) {
     '@context': 'https://schema.org',
     '@type': type
   };
-  
+
   switch (type) {
     case 'Article':
       return {
@@ -445,7 +445,7 @@ function generateSchema(type: string, data: Record<string, any>) {
         } : undefined,
         url: data.url || undefined
       };
-      
+
     case 'Product':
       return {
         ...baseSchema,
@@ -466,7 +466,7 @@ function generateSchema(type: string, data: Record<string, any>) {
         url: data.url || undefined,
         sku: data.sku || undefined
       };
-      
+
     case 'LocalBusiness':
       return {
         ...baseSchema,
@@ -484,7 +484,7 @@ function generateSchema(type: string, data: Record<string, any>) {
         openingHours: data.openingHours || undefined,
         url: data.url || undefined
       };
-      
+
     case 'Event':
       return {
         ...baseSchema,
@@ -510,7 +510,7 @@ function generateSchema(type: string, data: Record<string, any>) {
         } : undefined,
         url: data.url || undefined
       };
-      
+
     case 'FAQ':
       return {
         ...baseSchema,
@@ -526,7 +526,7 @@ function generateSchema(type: string, data: Record<string, any>) {
           }
         })) : []
       };
-      
+
     case 'Organization':
       return {
         ...baseSchema,
@@ -548,8 +548,8 @@ function generateSchema(type: string, data: Record<string, any>) {
         name: data.name || '',
         description: data.description || undefined,
         image: data.image || undefined,
-        recipeIngredient: Array.isArray(data.ingredients) ? data.ingredients : 
-                          typeof data.ingredients === 'string' ? data.ingredients.split('\n').filter(Boolean) : undefined,
+        recipeIngredient: Array.isArray(data.ingredients) ? data.ingredients :
+          typeof data.ingredients === 'string' ? data.ingredients.split('\n').filter(Boolean) : undefined,
         recipeInstructions: Array.isArray(data.instructions) ? data.instructions.map((instruction: string) => ({
           '@type': 'HowToStep',
           text: instruction
@@ -809,7 +809,7 @@ function generateSchema(type: string, data: Record<string, any>) {
         } : undefined,
         url: data.url || undefined
       };
-      
+
     default:
       return {
         ...baseSchema,
@@ -829,9 +829,9 @@ function cleanSchemaObject(obj: any): any {
     const cleaned: any = {};
     for (const [key, value] of Object.entries(obj)) {
       const cleanedValue = cleanSchemaObject(value);
-      if (cleanedValue !== undefined && cleanedValue !== '' && 
-          !(Array.isArray(cleanedValue) && cleanedValue.length === 0) &&
-          !(typeof cleanedValue === 'object' && Object.keys(cleanedValue).length === 0)) {
+      if (cleanedValue !== undefined && cleanedValue !== '' &&
+        !(Array.isArray(cleanedValue) && cleanedValue.length === 0) &&
+        !(typeof cleanedValue === 'object' && Object.keys(cleanedValue).length === 0)) {
         cleaned[key] = cleanedValue;
       }
     }
