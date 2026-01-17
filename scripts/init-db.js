@@ -28,10 +28,10 @@ async function initializeDatabase() {
             port: parseInt(process.env.DB_PORT || '3306'),
             user: process.env.DB_USER || 'root',
             password: process.env.DB_PASSWORD || '',
-            database: 'fastic_tools'
+            database: process.env.DB_NAME || 'fastic_tools'
         });
         
-        console.log('✅ Connected to fastic_tools database');
+        console.log('✅ Connected ato fastic_tools database');
 
         // Create shortened_links table
         await dbConnection.execute(`
