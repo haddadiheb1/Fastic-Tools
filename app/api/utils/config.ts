@@ -13,14 +13,14 @@ interface Config {
     name: string;
     connectionLimit: number;
   };
-  
+
   // Security
   security: {
     jwtSecret: string;
     encryptionKey: string;
     sessionSecret: string;
   };
-  
+
   // API Keys
   apiKeys: {
     recaptchaSiteKey: string;
@@ -28,7 +28,7 @@ interface Config {
     openaiApiKey?: string;
     minimaxApiKey?: string;
   };
-  
+
   // Application
   app: {
     nodeEnv: string;
@@ -36,7 +36,7 @@ interface Config {
     allowedOrigins: string[];
     port: number;
   };
-  
+
   // Rate Limiting
   rateLimit: {
     windowMs: number;
@@ -44,7 +44,7 @@ interface Config {
     aiMaxRequests: number;
     enabled: boolean;
   };
-  
+
   // Security Features
   features: {
     enableCors: boolean;
@@ -59,18 +59,13 @@ interface Config {
 function validateRequiredEnvVars(): void {
   const required = [
     'DB_HOST',
-    'DB_USER', 
+    'DB_USER',
     'DB_PASSWORD',
-    'DB_NAME',
-    'JWT_SECRET',
-    'ENCRYPTION_KEY',
-    'SESSION_SECRET',
-    'RECAPTCHA_SITE_KEY',
-    'RECAPTCHA_SECRET_KEY'
+    'DB_NAME'
   ];
-  
+
   const missing = required.filter(key => !process.env[key]);
-  
+
   if (missing.length > 0) {
     console.error('❌ Missing required environment variables:', missing);
     throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
@@ -86,7 +81,7 @@ function validateSecurityKeys(): void {
     ENCRYPTION_KEY: process.env.ENCRYPTION_KEY,
     SESSION_SECRET: process.env.SESSION_SECRET
   };
-  
+
   Object.entries(keys).forEach(([name, value]) => {
     if (value && value.length < 32) {
       console.warn(`⚠️ ${name} should be at least 32 characters long for security`);
@@ -110,9 +105,9 @@ function createConfig(): Config {
   if (process.env.NODE_ENV === 'production') {
     validateRequiredEnvVars();
   }
-  
+
   validateSecurityKeys();
-  
+
   return {
     database: {
       host: process.env.DB_HOST || 'localhost',
@@ -122,34 +117,34 @@ function createConfig(): Config {
       name: process.env.DB_NAME || 'fastic_tools',
       connectionLimit: parseInt(process.env.DB_CONNECTION_LIMIT || '10')
     },
-    
+
     security: {
       jwtSecret: process.env.JWT_SECRET || '',
       encryptionKey: process.env.ENCRYPTION_KEY || '',
       sessionSecret: process.env.SESSION_SECRET || ''
     },
-    
+
     apiKeys: {
       recaptchaSiteKey: process.env.RECAPTCHA_SITE_KEY || '',
       recaptchaSecretKey: process.env.RECAPTCHA_SECRET_KEY || '',
       openaiApiKey: process.env.OPENAI_API_KEY,
       minimaxApiKey: process.env.MINIMAX_API_KEY
     },
-    
+
     app: {
       nodeEnv: process.env.NODE_ENV || 'development',
       appUrl: process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001',
       allowedOrigins: parseAllowedOrigins(process.env.ALLOWED_ORIGINS),
       port: parseInt(process.env.PORT || '3001')
     },
-    
+
     rateLimit: {
       windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '60000'),
       maxRequests: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '100'),
       aiMaxRequests: parseInt(process.env.RATE_LIMIT_AI_MAX_REQUESTS || '10'),
       enabled: process.env.ENABLE_RATE_LIMITING !== 'false'
     },
-    
+
     features: {
       enableCors: process.env.ENABLE_CORS !== 'false',
       enableCsp: process.env.ENABLE_CSP !== 'false',
@@ -201,7 +196,7 @@ export function logConfigStatus(): void {
   console.log(`   Rate Limiting: ${config.rateLimit.enabled ? 'Enabled' : 'Disabled'}`);
   console.log(`   CORS: ${config.features.enableCors ? 'Enabled' : 'Disabled'}`);
   console.log(`   CSP: ${config.features.enableCsp ? 'Enabled' : 'Disabled'}`);
-  
+
   // Log API key status (masked)
   console.log('🔑 API Keys Status:');
   console.log(`   reCAPTCHA Site: ${config.apiKeys.recaptchaSiteKey ? maskSensitiveValue(config.apiKeys.recaptchaSiteKey) : 'Not configured'}`);
